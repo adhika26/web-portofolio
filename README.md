@@ -65,6 +65,10 @@ src/
 docs/
   QA_TEST_PLAN.md       Rencana dan checklist pengujian
   QA_FIXES.md           Laporan perbaikan QA
+  WORKFLOW.md           Alur branch, pull request, dan deploy
+.github/
+  PULL_REQUEST_TEMPLATE.md  Template deskripsi pull request
+  workflows/ci.yml          Build otomatis di setiap pull request
 index.html              Entry HTML dan meta SEO
 vite.config.js          Konfigurasi Vite dan plugin HTML partials
 ```
@@ -79,6 +83,12 @@ npm run deploy
 
 Perintah tersebut menjalankan build, lalu mengirim isi `dist` ke branch `gh-pages`.
 
+## Alur Kerja
+
+Perubahan dikerjakan di branch terpisah, lalu di-merge lewat pull request. Workflow `CI` menjalankan `npm ci` dan `npm run build` di setiap pull request dan push ke `main`.
+
+Panduan lengkap ada di [docs/WORKFLOW.md](docs/WORKFLOW.md).
+
 ## Konten
 
 - CV Indonesia: `/cv/cv-id.pdf`
@@ -86,10 +96,11 @@ Perintah tersebut menjalankan build, lalu mengirim isi `dist` ke branch `gh-page
 - Sertifikat: `/certificates/`
 - Screenshot project: `/projects/`
 
-## Dokumentasi QA
+## Dokumentasi
 
 - [QA Test Plan](docs/QA_TEST_PLAN.md)
 - [Laporan Perbaikan QA](docs/QA_FIXES.md)
+- [Alur Branch dan Pull Request](docs/WORKFLOW.md)
 
 ## Kontak
 
