@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "optimize:images": "node scripts/optimize-images.mjs",
     "predeploy": "npm run build",
-    "deploy": "gh-pages -d dist"
+    "deploy": "gh-pages -d dist",
+    "deploy:maintenance": "gh-pages -d maintenance"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",

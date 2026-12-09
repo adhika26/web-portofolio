@@ -51,6 +51,7 @@ npm run preview
 | `npm run preview` | Melihat hasil build secara lokal |
 | `npm run optimize:images` | Membuat varian AVIF/WebP untuk gambar project |
 | `npm run deploy` | Build lalu publish `dist` ke branch `gh-pages` |
+| `npm run deploy:maintenance` | Publish halaman maintenance ke branch `gh-pages` |
 
 ## Struktur
 
@@ -65,6 +66,8 @@ src/
 docs/
   QA_TEST_PLAN.md       Rencana dan checklist pengujian
   QA_FIXES.md           Laporan perbaikan QA
+maintenance/
+  index.html            Halaman sementara saat situs di-maintenance
 index.html              Entry HTML dan meta SEO
 vite.config.js          Konfigurasi Vite dan plugin HTML partials
 ```
@@ -78,6 +81,22 @@ npm run deploy
 ```
 
 Perintah tersebut menjalankan build, lalu mengirim isi `dist` ke branch `gh-pages`.
+
+### Halaman maintenance
+
+Untuk menampilkan halaman "website sedang maintenance" tanpa menghapus situs aslinya:
+
+```bash
+npm run deploy:maintenance
+```
+
+Halaman diambil dari folder `maintenance/` dan langsung dipublikasikan ke `gh-pages`. Entry asli di `index.html`, `src/sections/`, dan seluruh aset tidak diubah, sehingga situs bisa dipulihkan kapan saja dengan:
+
+```bash
+npm run deploy
+```
+
+Jangan jalankan `npm run deploy` selama maintenance masih berlangsung, karena perintah itu mengembalikan situs versi lengkap.
 
 ## Konten
 
