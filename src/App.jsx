@@ -1,0 +1,26 @@
+import Background from './components/Background.jsx'
+import Navbar from './components/Navbar.jsx'
+import Hero from './components/Hero.jsx'
+import About from './components/About.jsx'
+import Music from './components/Music.jsx'
+import Portfolio from './components/Portfolio.jsx'
+import Contact from './components/Contact.jsx'
+import Footer from './components/Footer.jsx'
+
+export default function App() {
+  return (
+    <>
+      <a href="#main" className="skip-link">Lewati ke konten</a>
+      <Background />
+      <Navbar />
+      <main id="main" className="relative z-10">
+        <Hero />
+        <About />
+        <Music />
+        <Portfolio />
+        <Contact />
+      </main>
+      <Footer />
+    </>
+  )
+}

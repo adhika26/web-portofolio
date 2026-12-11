@@ -1,32 +1,24 @@
 # Web Portfolio - Adhika Dwiki Septian
 
-Website portofolio pribadi untuk menampilkan profil, project, sertifikat, dan CV. Dibangun sebagai situs statis dengan Vite, Tailwind CSS, dan JavaScript, lalu di-deploy ke GitHub Pages.
-
-**Live:** https://adhika26.github.io/web-portofolio/
-
-![Preview portfolio](public/og-image.png)
+Website portofolio pribadi dengan tampilan interaktif: latar bintang, kartu lanyard 3D yang bisa ditarik, navigasi melayang, serta bagian tentang, proyek, sertifikat, tech stack, dan kontak.
 
 ## Fitur
 
-- Layout responsif dari mobile sampai desktop.
-- Tema gelap dengan aksen kuning.
-- Dropdown CV bahasa Indonesia dan Inggris.
-- Showcase project dengan screenshot dan tautan repository.
-- Filter skill berdasarkan kategori.
-- Galeri sertifikat dengan tautan PDF.
-- Form kontak melalui `mailto:` dengan validasi dan fallback.
-- SEO dasar: canonical, Open Graph, Twitter Card, JSON-LD, robots, dan sitemap.
-- Manifest PWA dan ikon untuk perangkat mobile.
-- Gambar project dalam format AVIF/WebP dengan `srcset`.
+- Hero dengan kartu identitas 3D (three.js) yang bisa ditarik.
+- Navigasi melayang dengan penanda section aktif dan menu mobile.
+- Bagian Tentang: pendidikan, pengalaman proyek, statistik, dan layanan.
+- Portofolio: proyek dengan modal detail, sertifikat PDF, dan tech stack dengan filter kategori.
+- Form kontak dengan validasi dan fallback `mailto:` (salin pesan).
+- Unduh CV dalam Bahasa Indonesia dan English.
+- Responsif dari mobile sampai desktop, mendukung `prefers-reduced-motion`.
 
 ## Stack
 
-- Vite 8
+- Vite 8 + React 19
 - Tailwind CSS 4
-- JavaScript ES Modules
-- HTML partials
-- GitHub Pages
-- Sharp untuk optimasi gambar
+- three.js untuk lanyard 3D (dimuat lazy)
+- GSAP untuk animasi hero
+- lucide-react untuk ikon
 
 ## Menjalankan Proyek
 
@@ -42,68 +34,39 @@ npm run build
 npm run preview
 ```
 
-## Script
+## Mengubah Konten
 
-| Script | Fungsi |
-|---|---|
-| `npm run dev` | Menjalankan server development Vite |
-| `npm run build` | Build situs ke folder `dist` |
-| `npm run preview` | Melihat hasil build secara lokal |
-| `npm run optimize:images` | Membuat varian AVIF/WebP untuk gambar project |
-| `npm run deploy` | Build lalu publish `dist` ke branch `gh-pages` |
-| `npm run deploy:maintenance` | Publish halaman maintenance ke branch `gh-pages` |
+Semua teks, proyek, sertifikat, dan skill ada di `src/data/profile.js`.
+
+- **Foto profil:** simpan sebagai `public/profile.png`. Foto ini dipakai di bagian Tentang dan di kartu lanyard. Jika belum ada, tampil inisial `AD`.
+- **Playlist Spotify:** isi `spotify.playlistId` dan `spotify.url`. Bagian Musik hanya tampil jika `playlistId` sudah diisi.
+- **Musik latar:** isi `ambientAudio` dengan path file audio, misalnya `/audio/ambient.mp3`. Tombol suara di navigasi hanya tampil jika sudah diisi.
+- **Proyek:** gambar tiap proyek ada di `public/projects/` dengan format AVIF/WebP/PNG. Buat ulang varian dengan `npm run optimize:images`.
 
 ## Struktur
 
 ```text
-public/                 Aset statis: CV, sertifikat, project, ikon, manifest
+public/                 Aset statis: CV, sertifikat, gambar proyek, ikon, manifest
 scripts/                Script optimasi gambar
 src/
-  sections/             Partial HTML per bagian halaman
-  assets/               Aset sumber
-  main.js               Interaksi: menu, filter skill, dropdown CV, form
-  style.css             Tailwind dan style komponen
+  components/           Komponen per section (Hero, About, Portfolio, Contact, dll.)
+  data/profile.js       Seluruh konten situs
+  hooks.js              Hook reduced motion dan efek typewriter
+  style.css             Tailwind dan style tambahan
 docs/
   QA_TEST_PLAN.md       Rencana dan checklist pengujian
   QA_FIXES.md           Laporan perbaikan QA
-maintenance/
-  index.html            Halaman sementara saat situs di-maintenance
 index.html              Entry HTML dan meta SEO
-vite.config.js          Konfigurasi Vite dan plugin HTML partials
+vite.config.js          Konfigurasi Vite
 ```
 
-## Deployment
+## Deployment (Vercel)
 
-Situs di-deploy ke GitHub Pages melalui package `gh-pages`:
+1. Import repository ini di dashboard Vercel.
+2. Vercel mendeteksi Vite otomatis. Pastikan build command `npm run build` dan output directory `dist`.
+3. Setiap push ke branch yang di-deploy akan otomatis dibangun ulang.
 
-```bash
-npm run deploy
-```
-
-Perintah tersebut menjalankan build, lalu mengirim isi `dist` ke branch `gh-pages`.
-
-### Halaman maintenance
-
-Untuk menampilkan halaman "website sedang maintenance" tanpa menghapus situs aslinya:
-
-```bash
-npm run deploy:maintenance
-```
-
-Halaman diambil dari folder `maintenance/` dan langsung dipublikasikan ke `gh-pages`. Entry asli di `index.html`, `src/sections/`, dan seluruh aset tidak diubah, sehingga situs bisa dipulihkan kapan saja dengan:
-
-```bash
-npm run deploy
-```
-
-Jangan jalankan `npm run deploy` selama maintenance masih berlangsung, karena perintah itu mengembalikan situs versi lengkap.
-
-## Konten
-
-- CV Indonesia: `/cv/cv-id.pdf`
-- CV Inggris: `/cv/cv-en.pdf`
-- Sertifikat: `/certificates/`
-- Screenshot project: `/projects/`
+Sebelum publish, perbarui URL di `index.html` (canonical, Open Graph, Twitter), `public/sitemap.xml`, dan `public/robots.txt` sesuai domain Vercel.
 
 ## Dokumentasi QA
 
