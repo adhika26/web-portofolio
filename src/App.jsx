@@ -1,4 +1,5 @@
 import Background from './components/Background.jsx'
+import RisingParticles from './components/RisingParticles.jsx'
 import Meteors from './components/Meteors.jsx'
 import Navbar from './components/Navbar.jsx'
 import Hero from './components/Hero.jsx'
@@ -13,9 +14,10 @@ export default function App() {
     <>
       <a href="#main" className="skip-link">Lewati ke konten</a>
       <Background />
+      <RisingParticles />
       <Meteors />
       <Navbar />
-      <main id="main" className="relative z-10">
+      <main id="main" className="relative">
         <Hero />
         <About />
         <Music />

@@ -29,8 +29,8 @@ export default function Hero() {
   }, [reduceMotion])
 
   return (
-    <section ref={sectionRef} id="beranda" className="relative isolate overflow-hidden md:min-h-screen">
-      <div className="relative z-20 h-[500px] sm:h-[540px] md:absolute md:inset-y-0 md:right-0 md:h-auto md:w-[46%]">
+    <section ref={sectionRef} id="beranda" className="relative overflow-hidden md:min-h-screen">
+      <div className="relative z-30 h-[500px] sm:h-[540px] md:absolute md:inset-y-0 md:right-0 md:h-auto md:w-[46%]">
         <Suspense fallback={null}>
           <Lanyard />
         </Suspense>
