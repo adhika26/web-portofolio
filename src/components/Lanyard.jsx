@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { profile } from '../data/profile.js'
 
 const HALF_HEIGHT = 3
 const CAMERA_Z = HALF_HEIGHT / Math.tan(THREE.MathUtils.degToRad(15))
@@ -7,14 +8,19 @@ const SEGMENTS = 9
 const SEGMENT_LENGTH = (HALF_HEIGHT * 0.55) / SEGMENTS
 const CARD_HEIGHT = HALF_HEIGHT * 0.98
 const CARD_WIDTH = CARD_HEIGHT * 0.66
-const STRAP_WIDTH = 0.26
+const STRAP_WIDTH = 0.3
 const GRAVITY = 12
 const DAMPING = 0.996
 const STEP = 1 / 120
 const ITERATIONS = 8
-const INK = '#0b0d14'
-const NAVY = '#1e3a8a'
-const CREAM = '#ece6d6'
+const INK = '#07080c'
+const NAVY = '#1a2440'
+const TAG_NAVY = '#17213b'
+const BAND_NAVY = '#131c35'
+const CREAM = '#ece6d4'
+const PAPER = '#f4efe0'
+const DISPLAY = 'Anton, Impact, sans-serif'
+const BODY = 'Inter, sans-serif'
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -27,21 +33,91 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath()
 }
 
-function fitText(ctx, text, x, y, maxWidth, size, weight, align = 'left') {
-  ctx.font = `${weight} ${size}px Inter, sans-serif`
-  const scale = Math.min(1, maxWidth / ctx.measureText(text).width)
-  ctx.font = `${weight} ${size * scale}px Inter, sans-serif`
+function setFont(ctx, size, family, weight = 400) {
+  ctx.font = `${weight} ${size}px ${family}`
+}
+
+function fitText(ctx, text, x, y, maxWidth, size, family, { align = 'left', weight = 400, fill = false } = {}) {
+  setFont(ctx, size, family, weight)
+  const ratio = maxWidth / ctx.measureText(text).width
+  setFont(ctx, size * (fill ? ratio : Math.min(1, ratio)), family, weight)
   ctx.textAlign = align
   ctx.fillText(text, x, y)
 }
 
-function drawCover(ctx, image, x, y, w, h) {
-  const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight)
-  const sw = w / scale
-  const sh = h / scale
-  const sx = (image.naturalWidth - sw) / 2
-  const sy = Math.max(0, (image.naturalHeight - sh) * 0.2)
-  ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h)
+function cornerFrame(ctx, x, y, w, h) {
+  ctx.strokeStyle = NAVY
+  ctx.lineWidth = 2
+  ctx.strokeRect(x, y, w, h)
+  ctx.fillStyle = INK
+  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
+    ctx.beginPath()
+    ctx.arc(cx, cy, 6, 0, Math.PI * 2)
+    ctx.fill()
+  }
+}
+
+function drawOcean(ctx, x, y, w, h) {
+  ctx.save()
+  roundRect(ctx, x, y, w, h, 4)
+  ctx.clip()
+  const sea = ctx.createLinearGradient(0, y, 0, y + h)
+  sea.addColorStop(0, '#2c5577')
+  sea.addColorStop(1, '#0d1b2b')
+  ctx.fillStyle = sea
+  ctx.fillRect(x, y, w, h)
+  ctx.strokeStyle = 'rgba(190, 220, 245, 0.22)'
+  ctx.lineWidth = 3
+  for (let row = 0; row * 34 < h; row++) {
+    const baseY = y + 20 + row * 34
+    ctx.beginPath()
+    for (let i = 0; i <= 24; i++) {
+      const px = x + (w * i) / 24
+      const py = baseY + Math.sin((i / 24) * Math.PI * 4 + row * 0.7) * 9
+      if (i === 0) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+    }
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+function drawSilhouette(ctx, x, y, w, h) {
+  const cx = x + w / 2
+  ctx.save()
+  roundRect(ctx, x, y, w, h, 4)
+  ctx.clip()
+  ctx.fillStyle = 'rgba(12, 20, 36, 0.55)'
+  ctx.beginPath()
+  ctx.arc(cx, y + h * 0.36, w * 0.19, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.ellipse(cx, y + h * 1.02, w * 0.42, h * 0.5, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+}
+
+function drawChromeLoop(ctx, cx, cy, r, startAngle, endAngle) {
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineWidth = 16
+  const chrome = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r)
+  chrome.addColorStop(0, '#f8fafc')
+  chrome.addColorStop(0.45, '#8b93a1')
+  chrome.addColorStop(0.7, '#e2e8f0')
+  chrome.addColorStop(1, '#4b5563')
+  ctx.strokeStyle = chrome
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, startAngle, endAngle)
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawContain(ctx, image, x, y, w, h) {
+  const scale = Math.min(w / image.naturalWidth, h / image.naturalHeight)
+  const dw = image.naturalWidth * scale
+  const dh = image.naturalHeight * scale
+  ctx.drawImage(image, x + (w - dw) / 2, y + h - dh, dw, dh)
 }
 
 function paintCard(canvas, photo) {
@@ -50,96 +126,133 @@ function paintCard(canvas, photo) {
   ctx.clearRect(0, 0, W, H)
   ctx.textBaseline = 'middle'
 
-  roundRect(ctx, 0, 0, W, H, 56)
-  ctx.fillStyle = INK
+  roundRect(ctx, 0, 0, W, H, 58)
+  const shell = ctx.createLinearGradient(0, 0, W, H)
+  shell.addColorStop(0, '#2a2e3a')
+  shell.addColorStop(0.5, INK)
+  shell.addColorStop(1, '#171a23')
+  ctx.fillStyle = shell
   ctx.fill()
 
-  roundRect(ctx, 22, 22, W - 44, H - 44, 38)
+  roundRect(ctx, 20, 20, W - 40, H - 40, 40)
   ctx.fillStyle = CREAM
   ctx.fill()
 
-  roundRect(ctx, W / 2 - 80, 42, 160, 26, 13)
-  ctx.fillStyle = INK
-  ctx.fill()
-
-  roundRect(ctx, 58, 104, 230, 54, 27)
-  ctx.fillStyle = NAVY
-  ctx.fill()
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = '700 25px Inter, sans-serif'
-  ctx.textAlign = 'center'
-  ctx.fillText('FULLSTACK', 173, 131)
-
-  ctx.beginPath()
-  ctx.arc(W - 100, 131, 38, 0, Math.PI * 2)
-  ctx.fillStyle = NAVY
-  ctx.fill()
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = '800 26px Inter, sans-serif'
-  ctx.fillText('AD', W - 100, 132)
-
-  ctx.fillStyle = NAVY
-  fitText(ctx, 'DEVELOPER', 58, 240, W - 116, 104, 900)
-
-  roundRect(ctx, 58, 292, W - 116, 500, 22)
-  const shade = ctx.createLinearGradient(0, 292, 0, 792)
-  shade.addColorStop(0, '#1e40af')
-  shade.addColorStop(1, '#0b1224')
-  ctx.fillStyle = shade
-  ctx.fill()
-
   ctx.save()
-  roundRect(ctx, 58, 292, W - 116, 500, 22)
+  roundRect(ctx, 20, 20, W - 40, H - 40, 40)
   ctx.clip()
-  if (photo) {
-    drawCover(ctx, photo, 58, 292, W - 116, 500)
-  } else {
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.9)'
-    ctx.font = '800 150px Inter, sans-serif'
-    ctx.textAlign = 'center'
-    ctx.fillText('ADS', W / 2, 540)
+  ctx.strokeStyle = 'rgba(26, 36, 64, 0.08)'
+  ctx.lineWidth = 1
+  for (let x = 20; x < W; x += 26) {
+    ctx.beginPath()
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x, H)
+    ctx.stroke()
+  }
+  for (let y = 20; y < H; y += 26) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(W, y)
+    ctx.stroke()
   }
   ctx.restore()
 
-  ctx.save()
-  ctx.translate(W - 84, 540)
-  ctx.rotate(-Math.PI / 2)
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = '700 24px Inter, sans-serif'
+  roundRect(ctx, W / 2 - 95, 34, 190, 30, 15)
+  ctx.fillStyle = INK
+  ctx.fill()
+
+  roundRect(ctx, 48, 96, 214, 60, 6)
+  ctx.fillStyle = TAG_NAVY
+  ctx.fill()
+  ctx.fillStyle = PAPER
+  fitText(ctx, 'FULLSTACK', 155, 127, 180, 40, DISPLAY, { align: 'center' })
+
+  ctx.beginPath()
+  ctx.arc(W - 252, 126, 36, 0, Math.PI * 2)
+  ctx.fillStyle = TAG_NAVY
+  ctx.fill()
+  ctx.fillStyle = PAPER
+  setFont(ctx, 24, BODY, 800)
   ctx.textAlign = 'center'
-  ctx.fillText('WEB & FULLSTACK', 0, 0)
+  ctx.fillText('AD', W - 252, 127)
+
+  ctx.fillStyle = NAVY
+  setFont(ctx, 19, BODY, 800)
+  ctx.textAlign = 'right'
+  ctx.fillText('UNIVERSITAS', W - 52, 104)
+  ctx.fillText('AMIKOM', W - 52, 126)
+  ctx.fillText('YOGYAKARTA', W - 52, 148)
+
+  ctx.save()
+  ctx.translate(48, 260)
+  ctx.scale(1, 1.05)
+  ctx.fillStyle = NAVY
+  fitText(ctx, 'DEVELOPER', 0, 0, W - 96, 180, DISPLAY, { fill: true })
   ctx.restore()
 
-  roundRect(ctx, 58, 808, 470, 58, 10)
-  ctx.fillStyle = '#f8fafc'
-  ctx.fill()
-  ctx.fillStyle = INK
-  fitText(ctx, 'ADHIKA DWIKI SEPTIAN', 78, 837, 440, 28, 800)
+  cornerFrame(ctx, 46, 300, 462, 540)
+  cornerFrame(ctx, W - 134, 300, 84, 540)
+  drawOcean(ctx, 66, 430, 250, 380)
 
-  roundRect(ctx, 22, 888, W - 44, H - 910, 38)
+  if (photo) {
+    drawContain(ctx, photo, 60, 250, 450, 580)
+  } else {
+    drawSilhouette(ctx, 60, 250, 450, 580)
+  }
+
+  ctx.save()
+  ctx.translate(W - 92, 570)
+  ctx.rotate(-Math.PI / 2)
   ctx.fillStyle = NAVY
+  fitText(ctx, 'SISTEM INFORMASI', 0, 0, 500, 74, DISPLAY, { align: 'center' })
+  ctx.restore()
+
+  ctx.save()
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)'
+  ctx.shadowBlur = 10
+  ctx.shadowOffsetY = 4
+  roundRect(ctx, 70, 782, 430, 58, 4)
+  ctx.fillStyle = PAPER
   ctx.fill()
-  ctx.fillStyle = '#f8fafc'
-  fitText(ctx, 'PORTFOLIO', 58, 944, W - 116, 84, 900)
+  ctx.restore()
+  ctx.fillStyle = INK
+  fitText(ctx, profile.name.toUpperCase(), 90, 811, 392, 40, DISPLAY)
+
+  roundRect(ctx, 22, 866, W - 44, 114, 40)
+  ctx.fillStyle = BAND_NAVY
+  ctx.fill()
+  ctx.fillStyle = PAPER
+  fitText(ctx, 'PORTFOLIO', 88, 928, 300, 92, DISPLAY)
+  setFont(ctx, 20, BODY, 600)
+  ctx.textAlign = 'right'
+  ctx.fillText('Klaten,', W - 112, 910)
+  ctx.fillText('Indonesia', W - 112, 936)
+
+  drawChromeLoop(ctx, 40, 896, 42, Math.PI * 0.35, Math.PI * 1.85)
+  drawChromeLoop(ctx, W - 40, 896, 42, Math.PI * 1.15, Math.PI * 2.65)
+
+  ctx.save()
+  roundRect(ctx, 20, 20, W - 40, H - 40, 40)
+  ctx.clip()
+  const sheen = ctx.createLinearGradient(0, 0, W, H * 0.6)
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.18)')
+  sheen.addColorStop(0.45, 'rgba(255, 255, 255, 0)')
+  ctx.fillStyle = sheen
+  ctx.fillRect(0, 0, W, H)
+  ctx.restore()
 }
 
 function paintStrap(canvas) {
   const ctx = canvas.getContext('2d')
   const { width: W, height: H } = canvas
-  ctx.fillStyle = '#0c0f16'
+  ctx.fillStyle = '#101218'
   ctx.fillRect(0, 0, W, H)
-  ctx.fillStyle = '#334155'
-  ctx.fillRect(0, 0, W, 8)
-  ctx.fillRect(0, H - 8, W, 8)
-  ctx.font = '700 50px Inter, sans-serif'
-  ctx.fillStyle = '#e2e8f0'
+  ctx.fillStyle = '#2a2d36'
+  ctx.fillRect(0, 0, W, 10)
+  ctx.fillRect(0, H - 10, W, 10)
+  ctx.fillStyle = '#f1f5f9'
   ctx.textBaseline = 'middle'
-  ctx.textAlign = 'left'
-  const label = 'ADHIKA DWIKI SEPTIAN  •  WEB DEVELOPER  •  '
-  const step = ctx.measureText(label).width
-  for (let x = 0; x < W; x += step) {
-    ctx.fillText(label, x, H / 2)
-  }
+  fitText(ctx, profile.name.toUpperCase(), 30, H / 2, 860, 84, BODY, { weight: 800 })
 }
 
 export default function Lanyard() {
@@ -192,7 +305,7 @@ export default function Lanyard() {
 
     const strapCanvas = document.createElement('canvas')
     strapCanvas.width = 1024
-    strapCanvas.height = 128
+    strapCanvas.height = 192
     const strapTexture = new THREE.CanvasTexture(strapCanvas)
     strapTexture.colorSpace = THREE.SRGBColorSpace
     strapTexture.wrapS = THREE.RepeatWrapping
@@ -204,12 +317,16 @@ export default function Lanyard() {
     cardMesh.position.set(0, -CARD_HEIGHT / 2 - 0.06, 0.01)
 
     const clipGeometry = new THREE.BoxGeometry(0.34, 0.14, 0.08)
-    const clipMaterial = new THREE.MeshStandardMaterial({ color: 0xc7ced9, metalness: 0.6, roughness: 0.3 })
-    const clip = new THREE.Mesh(clipGeometry, clipMaterial)
+    const chromeMaterial = new THREE.MeshStandardMaterial({ color: 0xc7ced9, metalness: 0.6, roughness: 0.3 })
+    const clip = new THREE.Mesh(clipGeometry, chromeMaterial)
     clip.position.set(0, -0.02, 0.04)
 
+    const ringGeometry = new THREE.TorusGeometry(0.07, 0.018, 12, 32)
+    const ring = new THREE.Mesh(ringGeometry, chromeMaterial)
+    ring.position.set(0, -0.16, 0.03)
+
     const cardGroup = new THREE.Group()
-    cardGroup.add(cardMesh, clip)
+    cardGroup.add(cardMesh, clip, ring)
     scene.add(cardGroup)
 
     const strapGeometry = new THREE.BufferGeometry()
@@ -217,7 +334,7 @@ export default function Lanyard() {
     const strapUvs = new Float32Array((SEGMENTS + 1) * 4)
     const strapIndex = []
     for (let i = 0; i <= SEGMENTS; i++) {
-      const u = (i / SEGMENTS) * 0.9
+      const u = (1 - i / SEGMENTS) * 0.9
       strapUvs.set([u, 0, u, 1], i * 4)
     }
     for (let i = 0; i < SEGMENTS; i++) {
@@ -400,9 +517,13 @@ export default function Lanyard() {
 
     async function setup() {
       try {
-        await Promise.all([document.fonts.load('800 40px Inter'), document.fonts.load('700 40px Inter')])
+        await Promise.all([
+          document.fonts.load('400 100px Anton'),
+          document.fonts.load('800 40px Inter'),
+          document.fonts.load('600 40px Inter'),
+        ])
       } catch {
-        // Texture tetap bisa dibuat dengan font cadangan.
+        // Tekstur tetap bisa dibuat dengan font cadangan.
       }
       if (disposed) return
       paintCard(cardCanvas, loadedPhoto)
@@ -427,7 +548,8 @@ export default function Lanyard() {
       cardMesh.geometry.dispose()
       cardMesh.material.dispose()
       clipGeometry.dispose()
-      clipMaterial.dispose()
+      ringGeometry.dispose()
+      chromeMaterial.dispose()
       strapGeometry.dispose()
       strapMaterial.dispose()
       renderer.dispose()
