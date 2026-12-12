@@ -1,4 +1,5 @@
 import Background from './components/Background.jsx'
+import Meteors from './components/Meteors.jsx'
 import Navbar from './components/Navbar.jsx'
 import Hero from './components/Hero.jsx'
 import About from './components/About.jsx'
@@ -12,6 +13,7 @@ export default function App() {
     <>
       <a href="#main" className="skip-link">Lewati ke konten</a>
       <Background />
+      <Meteors />
       <Navbar />
       <main id="main" className="relative z-10">
         <Hero />

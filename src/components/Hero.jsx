@@ -36,13 +36,6 @@ export default function Hero() {
         </Suspense>
       </div>
 
-      <span className="shooting-star hidden md:block" style={{ top: '18%', left: '4%' }} aria-hidden="true" />
-      <span
-        className="shooting-star hidden md:block"
-        style={{ top: '52%', left: '30%', animationDelay: '3.5s' }}
-        aria-hidden="true"
-      />
-
       <div className="relative z-10 mx-auto flex w-full max-w-[1100px] px-6 pb-24 pt-4 md:min-h-screen md:items-center md:pb-16 md:pt-32">
         <div className="mx-auto w-full text-center md:mx-0 md:w-[60%] md:text-left">
           <h1
