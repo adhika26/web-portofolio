@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { profile } from '../data/profile.js'
+import QRCode from 'qrcode'
+import { profile, socials } from '../data/profile.js'
 
 const HALF_HEIGHT = 3
 const CAMERA_Z = HALF_HEIGHT / Math.tan(THREE.MathUtils.degToRad(15))
@@ -13,6 +14,9 @@ const GRAVITY = 12
 const DAMPING = 0.996
 const STEP = 1 / 120
 const ITERATIONS = 8
+const FLIP_STIFFNESS = 44
+const FLIP_DAMPING = 7.5
+const CLICK_DISTANCE = 6
 const INK = '#07080c'
 const NAVY = '#1a2440'
 const TAG_NAVY = '#17213b'
@@ -22,6 +26,8 @@ const PAPER = '#f4efe0'
 const DISPLAY = 'Anton, Impact, sans-serif'
 const BODY = 'Inter, sans-serif'
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
+const githubLink = socials.find((item) => item.id === 'github')
+const qrCode = QRCode.create(githubLink.href, { errorCorrectionLevel: 'M' })
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath()
@@ -43,6 +49,55 @@ function fitText(ctx, text, x, y, maxWidth, size, family, { align = 'left', weig
   setFont(ctx, size * (fill ? ratio : Math.min(1, ratio)), family, weight)
   ctx.textAlign = align
   ctx.fillText(text, x, y)
+}
+
+function paintShell(ctx, W, H) {
+  roundRect(ctx, 0, 0, W, H, 58)
+  const shell = ctx.createLinearGradient(0, 0, W, H)
+  shell.addColorStop(0, '#2a2e3a')
+  shell.addColorStop(0.5, INK)
+  shell.addColorStop(1, '#171a23')
+  ctx.fillStyle = shell
+  ctx.fill()
+
+  roundRect(ctx, 20, 20, W - 40, H - 40, 40)
+  ctx.fillStyle = CREAM
+  ctx.fill()
+
+  ctx.save()
+  roundRect(ctx, 20, 20, W - 40, H - 40, 40)
+  ctx.clip()
+  ctx.strokeStyle = 'rgba(26, 36, 64, 0.08)'
+  ctx.lineWidth = 1
+  for (let x = 20; x < W; x += 26) {
+    ctx.beginPath()
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x, H)
+    ctx.stroke()
+  }
+  for (let y = 20; y < H; y += 26) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(W, y)
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  roundRect(ctx, W / 2 - 95, 34, 190, 30, 15)
+  ctx.fillStyle = INK
+  ctx.fill()
+}
+
+function paintSheen(ctx, W, H) {
+  ctx.save()
+  roundRect(ctx, 20, 20, W - 40, H - 40, 40)
+  ctx.clip()
+  const sheen = ctx.createLinearGradient(0, 0, W, H * 0.6)
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.18)')
+  sheen.addColorStop(0.45, 'rgba(255, 255, 255, 0)')
+  ctx.fillStyle = sheen
+  ctx.fillRect(0, 0, W, H)
+  ctx.restore()
 }
 
 function cornerFrame(ctx, x, y, w, h) {
@@ -97,6 +152,13 @@ function drawSilhouette(ctx, x, y, w, h) {
   ctx.restore()
 }
 
+function drawContain(ctx, image, x, y, w, h) {
+  const scale = Math.min(w / image.naturalWidth, h / image.naturalHeight)
+  const dw = image.naturalWidth * scale
+  const dh = image.naturalHeight * scale
+  ctx.drawImage(image, x + (w - dw) / 2, y + h - dh, dw, dh)
+}
+
 function drawChromeLoop(ctx, cx, cy, r, startAngle, endAngle) {
   ctx.save()
   ctx.lineCap = 'round'
@@ -113,11 +175,38 @@ function drawChromeLoop(ctx, cx, cy, r, startAngle, endAngle) {
   ctx.restore()
 }
 
-function drawContain(ctx, image, x, y, w, h) {
-  const scale = Math.min(w / image.naturalWidth, h / image.naturalHeight)
-  const dw = image.naturalWidth * scale
-  const dh = image.naturalHeight * scale
-  ctx.drawImage(image, x + (w - dw) / 2, y + h - dh, dw, dh)
+function drawStripes(ctx, x, y, w, h) {
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x, y, w, h)
+  ctx.clip()
+  ctx.fillStyle = PAPER
+  ctx.fillRect(x, y, w, h)
+  ctx.fillStyle = INK
+  for (let offset = -h; offset < w + h; offset += 24) {
+    ctx.beginPath()
+    ctx.moveTo(x + offset, y + h)
+    ctx.lineTo(x + offset + h, y)
+    ctx.lineTo(x + offset + h + 12, y)
+    ctx.lineTo(x + offset + 12, y + h)
+    ctx.closePath()
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawQr(ctx, qr, x, y, size) {
+  const count = qr.modules.size
+  const quiet = 2
+  const cell = size / (count + quiet * 2)
+  ctx.fillStyle = NAVY
+  for (let row = 0; row < count; row++) {
+    for (let col = 0; col < count; col++) {
+      if (qr.modules.get(row, col)) {
+        ctx.fillRect(x + (col + quiet) * cell, y + (row + quiet) * cell, cell + 0.3, cell + 0.3)
+      }
+    }
+  }
 }
 
 function paintCard(canvas, photo) {
@@ -125,41 +214,7 @@ function paintCard(canvas, photo) {
   const { width: W, height: H } = canvas
   ctx.clearRect(0, 0, W, H)
   ctx.textBaseline = 'middle'
-
-  roundRect(ctx, 0, 0, W, H, 58)
-  const shell = ctx.createLinearGradient(0, 0, W, H)
-  shell.addColorStop(0, '#2a2e3a')
-  shell.addColorStop(0.5, INK)
-  shell.addColorStop(1, '#171a23')
-  ctx.fillStyle = shell
-  ctx.fill()
-
-  roundRect(ctx, 20, 20, W - 40, H - 40, 40)
-  ctx.fillStyle = CREAM
-  ctx.fill()
-
-  ctx.save()
-  roundRect(ctx, 20, 20, W - 40, H - 40, 40)
-  ctx.clip()
-  ctx.strokeStyle = 'rgba(26, 36, 64, 0.08)'
-  ctx.lineWidth = 1
-  for (let x = 20; x < W; x += 26) {
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.lineTo(x, H)
-    ctx.stroke()
-  }
-  for (let y = 20; y < H; y += 26) {
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.lineTo(W, y)
-    ctx.stroke()
-  }
-  ctx.restore()
-
-  roundRect(ctx, W / 2 - 95, 34, 190, 30, 15)
-  ctx.fillStyle = INK
-  ctx.fill()
+  paintShell(ctx, W, H)
 
   roundRect(ctx, 48, 96, 214, 60, 6)
   ctx.fillStyle = TAG_NAVY
@@ -231,15 +286,73 @@ function paintCard(canvas, photo) {
   drawChromeLoop(ctx, 40, 896, 42, Math.PI * 0.35, Math.PI * 1.85)
   drawChromeLoop(ctx, W - 40, 896, 42, Math.PI * 1.15, Math.PI * 2.65)
 
+  paintSheen(ctx, W, H)
+}
+
+function paintCardBack(canvas) {
+  const ctx = canvas.getContext('2d')
+  const { width: W, height: H } = canvas
+  ctx.clearRect(0, 0, W, H)
+  ctx.textBaseline = 'middle'
+  paintShell(ctx, W, H)
+
+  drawStripes(ctx, 44, 96, 40, 62)
+  roundRect(ctx, 84, 96, 230, 62, 4)
+  ctx.fillStyle = PAPER
+  ctx.fill()
+  ctx.fillStyle = NAVY
+  fitText(ctx, 'SCAN HERE', 199, 127, 200, 42, DISPLAY, { align: 'center' })
+
+  ctx.beginPath()
+  ctx.arc(W - 100, 126, 36, 0, Math.PI * 2)
+  ctx.fillStyle = TAG_NAVY
+  ctx.fill()
+  ctx.fillStyle = PAPER
+  setFont(ctx, 24, BODY, 800)
+  ctx.textAlign = 'center'
+  ctx.fillText('AD', W - 100, 127)
+  ctx.fillStyle = NAVY
+  setFont(ctx, 17, BODY, 800)
+  ctx.textAlign = 'right'
+  ctx.fillText('UNIVERSITAS', W - 150, 104)
+  ctx.fillText('AMIKOM', W - 150, 126)
+  ctx.fillText('YOGYAKARTA', W - 150, 148)
+
+  roundRect(ctx, 96, 230, 440, 560, 18)
+  ctx.fillStyle = TAG_NAVY
+  ctx.fill()
+  roundRect(ctx, 110, 244, 412, 532, 12)
+  ctx.strokeStyle = 'rgba(244, 239, 224, 0.28)'
+  ctx.lineWidth = 2
+  ctx.stroke()
+
+  ctx.fillStyle = PAPER
+  fitText(ctx, 'HUBUNGI SAYA', 316, 300, 380, 58, DISPLAY, { align: 'center' })
+  roundRect(ctx, 166, 350, 300, 300, 10)
+  ctx.fillStyle = PAPER
+  ctx.fill()
+  drawQr(ctx, qrCode, 166, 350, 300)
+  fitText(ctx, githubLink.value, 316, 698, 380, 26, BODY, { align: 'center', weight: 700 })
+
+  drawStripes(ctx, 48, 230, 34, 560)
+
   ctx.save()
-  roundRect(ctx, 20, 20, W - 40, H - 40, 40)
-  ctx.clip()
-  const sheen = ctx.createLinearGradient(0, 0, W, H * 0.6)
-  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.18)')
-  sheen.addColorStop(0.45, 'rgba(255, 255, 255, 0)')
-  ctx.fillStyle = sheen
-  ctx.fillRect(0, 0, W, H)
+  ctx.translate(W - 80, 510)
+  ctx.rotate(-Math.PI / 2)
+  ctx.fillStyle = NAVY
+  fitText(ctx, 'CREATIVE WEB DEVELOPER', 0, 0, 540, 58, DISPLAY, { align: 'center' })
   ctx.restore()
+
+  roundRect(ctx, 22, 826, W - 44, 154, 40)
+  ctx.fillStyle = BAND_NAVY
+  ctx.fill()
+  ctx.fillStyle = PAPER
+  fitText(ctx, profile.name.toUpperCase(), W / 2, 884, 560, 58, DISPLAY, { align: 'center' })
+  setFont(ctx, 24, BODY, 600)
+  ctx.textAlign = 'center'
+  ctx.fillText(profile.roles[1], W / 2, 936)
+
+  paintSheen(ctx, W, H)
 }
 
 function paintStrap(canvas) {
@@ -303,6 +416,13 @@ export default function Lanyard() {
     cardTexture.colorSpace = THREE.SRGBColorSpace
     cardTexture.anisotropy = renderer.capabilities.getMaxAnisotropy()
 
+    const backCanvas = document.createElement('canvas')
+    backCanvas.width = 660
+    backCanvas.height = 1000
+    const backTexture = new THREE.CanvasTexture(backCanvas)
+    backTexture.colorSpace = THREE.SRGBColorSpace
+    backTexture.anisotropy = renderer.capabilities.getMaxAnisotropy()
+
     const strapCanvas = document.createElement('canvas')
     strapCanvas.width = 1024
     strapCanvas.height = 192
@@ -316,6 +436,16 @@ export default function Lanyard() {
     )
     cardMesh.position.set(0, -CARD_HEIGHT / 2 - 0.06, 0.01)
 
+    const backMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(CARD_WIDTH, CARD_HEIGHT),
+      new THREE.MeshStandardMaterial({ map: backTexture, roughness: 0.5, alphaTest: 0.5 }),
+    )
+    backMesh.position.set(0, -CARD_HEIGHT / 2 - 0.06, -0.01)
+    backMesh.rotation.y = Math.PI
+
+    const flipper = new THREE.Group()
+    flipper.add(cardMesh, backMesh)
+
     const clipGeometry = new THREE.BoxGeometry(0.34, 0.14, 0.08)
     const chromeMaterial = new THREE.MeshStandardMaterial({ color: 0xc7ced9, metalness: 0.6, roughness: 0.3 })
     const clip = new THREE.Mesh(clipGeometry, chromeMaterial)
@@ -326,7 +456,7 @@ export default function Lanyard() {
     ring.position.set(0, -0.16, 0.03)
 
     const cardGroup = new THREE.Group()
-    cardGroup.add(cardMesh, clip, ring)
+    cardGroup.add(flipper, clip, ring)
     scene.add(cardGroup)
 
     const strapGeometry = new THREE.BufferGeometry()
@@ -355,9 +485,14 @@ export default function Lanyard() {
     const dragTarget = new THREE.Vector3().copy(points[SEGMENTS])
     const tangent = new THREE.Vector3()
     const down = new THREE.Vector3()
+    const cardTargets = [cardMesh, backMesh]
     let dragging = false
+    let pressStart = null
     let pointerX = 0
     let tilt = 0
+    let flipAngle = 0
+    let flipVelocity = 0
+    let flipTarget = 0
     let disposed = false
     let frameId = 0
     let accumulator = 0
@@ -416,15 +551,22 @@ export default function Lanyard() {
     }
 
     function updateMeshes() {
+      const half = STRAP_WIDTH / 2
       for (let i = 0; i <= SEGMENTS; i++) {
         const before = points[Math.max(i - 1, 0)]
         const after = points[Math.min(i + 1, SEGMENTS)]
         tangent.subVectors(after, before)
         const length = Math.hypot(tangent.x, tangent.y) || 1
-        const sx = (-tangent.y / length) * (STRAP_WIDTH / 2)
-        const sy = (tangent.x / length) * (STRAP_WIDTH / 2)
+        const sx = (-tangent.y / length) * half
+        const sy = (tangent.x / length) * half
+        const twist = flipAngle * (i / SEGMENTS)
+        const cos = Math.cos(twist)
+        const sin = Math.sin(twist)
         const p = points[i]
-        strapPositions.set([p.x + sx, p.y + sy, 0.02, p.x - sx, p.y - sy, 0.02], i * 6)
+        strapPositions.set(
+          [p.x + sx * cos, p.y + sy * cos, 0.02 + half * sin, p.x - sx * cos, p.y - sy * cos, 0.02 - half * sin],
+          i * 6,
+        )
       }
       strapGeometry.attributes.position.needsUpdate = true
 
@@ -434,6 +576,7 @@ export default function Lanyard() {
       cardGroup.rotation.z = Math.atan2(down.x, -down.y)
       tilt += (pointerX * 0.25 - tilt) * 0.08
       cardGroup.rotation.y = tilt
+      flipper.rotation.y = flipAngle
     }
 
     function frame(now) {
@@ -450,6 +593,9 @@ export default function Lanyard() {
           simulate()
           accumulator -= STEP
         }
+        const acceleration = FLIP_STIFFNESS * (flipTarget - flipAngle) - FLIP_DAMPING * flipVelocity
+        flipVelocity += acceleration * delta
+        flipAngle += flipVelocity * delta
       }
       updateMeshes()
       renderer.render(scene, camera)
@@ -478,8 +624,10 @@ export default function Lanyard() {
 
     function onPointerDown(event) {
       updatePointer(event)
-      if (raycaster.intersectObject(cardMesh, false).length === 0) return
+      if (raycaster.intersectObjects(cardTargets, false).length === 0) return
       dragging = true
+      pressStart = { x: event.clientX, y: event.clientY }
+      dragTarget.copy(points[SEGMENTS])
       container.setPointerCapture(event.pointerId)
       container.style.cursor = 'grabbing'
     }
@@ -490,7 +638,7 @@ export default function Lanyard() {
         if (raycaster.ray.intersectPlane(groundPlane, hit)) dragTarget.copy(hit)
         return
       }
-      container.style.cursor = raycaster.intersectObject(cardMesh, false).length ? 'grab' : ''
+      container.style.cursor = raycaster.intersectObjects(cardTargets, false).length ? 'grab' : ''
     }
 
     function onPointerUp(event) {
@@ -498,6 +646,14 @@ export default function Lanyard() {
       dragging = false
       container.style.cursor = ''
       if (container.hasPointerCapture(event.pointerId)) container.releasePointerCapture(event.pointerId)
+      if (pressStart && Math.hypot(event.clientX - pressStart.x, event.clientY - pressStart.y) < CLICK_DISTANCE) {
+        flipTarget = flipTarget === 0 ? Math.PI : 0
+        if (reduceMotion) {
+          flipAngle = flipTarget
+          flipVelocity = 0
+        }
+      }
+      pressStart = null
     }
 
     const resizeObserver = new ResizeObserver(resize)
@@ -521,6 +677,7 @@ export default function Lanyard() {
           document.fonts.load('400 100px Anton'),
           document.fonts.load('800 40px Inter'),
           document.fonts.load('600 40px Inter'),
+          document.fonts.load('700 40px Inter'),
         ])
       } catch {
         // Tekstur tetap bisa dibuat dengan font cadangan.
@@ -528,6 +685,8 @@ export default function Lanyard() {
       if (disposed) return
       paintCard(cardCanvas, loadedPhoto)
       cardTexture.needsUpdate = true
+      paintCardBack(backCanvas)
+      backTexture.needsUpdate = true
       paintStrap(strapCanvas)
       strapTexture.needsUpdate = true
       frameId = requestAnimationFrame(frame)
@@ -544,9 +703,12 @@ export default function Lanyard() {
       container.removeEventListener('pointerup', onPointerUp)
       container.removeEventListener('pointercancel', onPointerUp)
       cardTexture.dispose()
+      backTexture.dispose()
       strapTexture.dispose()
       cardMesh.geometry.dispose()
       cardMesh.material.dispose()
+      backMesh.geometry.dispose()
+      backMesh.material.dispose()
       clipGeometry.dispose()
       ringGeometry.dispose()
       chromeMaterial.dispose()
