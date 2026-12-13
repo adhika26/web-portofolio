@@ -24,7 +24,7 @@ export default function Background() {
         x: Math.random() * width,
         y: Math.random() * height,
         radius: Math.random() * 1.1 + 0.3,
-        alpha: Math.random() * 0.6 + 0.3,
+        alpha: Math.random() * 0.25 + 0.08,
         speed: Math.random() * 0.002 + 0.0006,
         phase: Math.random() * Math.PI * 2,
       }))
