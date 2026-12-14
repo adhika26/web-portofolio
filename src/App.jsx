@@ -1,3 +1,4 @@
+import Preloader from './components/Preloader.jsx'
 import Background from './components/Background.jsx'
 import RisingParticles from './components/RisingParticles.jsx'
 import Meteors from './components/Meteors.jsx'
@@ -12,6 +13,7 @@ import Footer from './components/Footer.jsx'
 export default function App() {
   return (
     <>
+      <Preloader />
       <a href="#main" className="skip-link">Lewati ke konten</a>
       <Background />
       <RisingParticles />
