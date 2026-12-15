@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { projects } from '../data/profile.js'
+import { siteState } from '../hooks.js'
 
 const MIN_DURATION = 1400
 const EXIT_DURATION = 700
+const INTRO_DELAY = 200
 const STEP_TIMEOUT = 6000
 
 function withTimeout(promise) {
@@ -69,6 +71,10 @@ export default function Preloader() {
       finished = true
       setLeaving(true)
       timers.push(
+        setTimeout(() => {
+          siteState.loaded = true
+          window.dispatchEvent(new Event('site:loaded'))
+        }, INTRO_DELAY),
         setTimeout(() => {
           setDone(true)
           document.documentElement.style.overflow = ''
