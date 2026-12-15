@@ -10,11 +10,16 @@ const ANCHOR_ABOVE = 0.05
 const ANCHOR_RIGHT = 0.73
 const CARD_HEIGHT = HALF_HEIGHT * 0.98
 const CARD_WIDTH = CARD_HEIGHT * 0.66
-const CARD_THICKNESS = 0.032
-const HANG_Y = CARD_HEIGHT / 2 + 0.04
+const CARD_SCALE = CARD_HEIGHT / 2.4
+const CARD_RADIUS = 0.117 * CARD_SCALE
+const CARD_THICKNESS = 0.032 * CARD_SCALE
+const HANG_Y = CARD_HEIGHT / 2 + 0.04 * CARD_SCALE
+const RING_Y = CARD_HEIGHT / 2 - 0.055 * CARD_SCALE
+const SLOT_Y = CARD_HEIGHT / 2 - 0.13 * CARD_SCALE
+const SLOT_WIDTH = 0.34 * CARD_SCALE
+const SLOT_HEIGHT = 0.07 * CARD_SCALE
 const ROPE_LENGTH = 1.5
-const STRAP_WIDTH = 0.3
-const STRAP_SAMPLES = 72
+const STRAP_BASE_WIDTH = 0.34
 const ROPE_SEGMENTS = 4
 const NODE_INVERSE_MASS = 20
 const SOLVER_ITERATIONS = 2
@@ -25,14 +30,20 @@ const AUTO_FLIP_START = [6, 12]
 const AUTO_FLIP_GAP = [8, 20]
 const SETTINGS = { gravity: 1.2, damping: 0.35, elasticity: 0.7, breeze: 0.1 }
 const CLICK_DISTANCE = 6
-const INK = '#07080c'
-const NAVY = '#1a2440'
-const TAG_NAVY = '#17213b'
-const BAND_NAVY = '#131c35'
-const CREAM = '#ece6d4'
-const PAPER = '#f4efe0'
+const RIBBON_SAMPLES = 72
+const RIBBON_COLS = 4
+const RIBBON_ACROSS = [0, 0.07, 0.93, 1]
+const RIBBON_NORMALS = [-0.95, -0.28, 0.28, 0.95].map((angle) => [Math.cos(angle), Math.sin(angle)])
+
+const NAVY = '#0a1838'
+const NAVY_DEEP = '#081431'
+const PAPER = '#e5ddc6'
+const PAPER_LIGHT = '#f0ead7'
 const DISPLAY = 'Anton, Impact, sans-serif'
 const BODY = 'Inter, sans-serif'
+const PAINT_SCALE = 1.5
+const FRONT_W = 660
+const FRONT_H = 1000
 const githubLink = socials.find((item) => item.id === 'github') || socials[0]
 const qrCode = QRCode.create(githubLink.href, { errorCorrectionLevel: 'M' })
 
@@ -314,14 +325,14 @@ function triggerFlip(state, point, camera, strength) {
   body.angular.addScaledVector(up, strength * direction)
 }
 
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath()
-  ctx.moveTo(x + r, y)
-  ctx.arcTo(x + w, y, x + w, y + h, r)
-  ctx.arcTo(x + w, y + h, x, y + h, r)
-  ctx.arcTo(x, y + h, x, y, r)
-  ctx.arcTo(x, y, x + w, y, r)
-  ctx.closePath()
+function createRng(seed) {
+  let t = seed >>> 0
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0
+    let e = Math.imul(t ^ (t >>> 15), t | 1)
+    e ^= e + Math.imul(e ^ (e >>> 7), e | 61)
+    return ((e ^ (e >>> 14)) >>> 0) / 4294967296
+  }
 }
 
 function setFont(ctx, size, family, weight = 400) {
@@ -330,110 +341,251 @@ function setFont(ctx, size, family, weight = 400) {
 
 function fitText(ctx, text, x, y, maxWidth, size, family, { align = 'left', weight = 400, fill = false } = {}) {
   setFont(ctx, size, family, weight)
-  const ratio = maxWidth / ctx.measureText(text).width
+  const measured = ctx.measureText(text).width
+  const ratio = maxWidth / measured
   setFont(ctx, size * (fill ? ratio : Math.min(1, ratio)), family, weight)
   ctx.textAlign = align
   ctx.fillText(text, x, y)
 }
 
-function paintShell(ctx, W, H) {
-  roundRect(ctx, 0, 0, W, H, 58)
-  const shell = ctx.createLinearGradient(0, 0, W, H)
-  shell.addColorStop(0, '#2a2e3a')
-  shell.addColorStop(0.5, INK)
-  shell.addColorStop(1, '#171a23')
-  ctx.fillStyle = shell
-  ctx.fill()
-
-  roundRect(ctx, 20, 20, W - 40, H - 40, 40)
-  ctx.fillStyle = CREAM
-  ctx.fill()
-
-  ctx.save()
-  roundRect(ctx, 20, 20, W - 40, H - 40, 40)
-  ctx.clip()
-  ctx.strokeStyle = 'rgba(26, 36, 64, 0.08)'
-  ctx.lineWidth = 1
-  for (let x = 20; x < W; x += 26) {
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.lineTo(x, H)
-    ctx.stroke()
-  }
-  for (let y = 20; y < H; y += 26) {
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.lineTo(W, y)
-    ctx.stroke()
-  }
-  ctx.restore()
-
-  roundRect(ctx, W / 2 - 95, 34, 190, 30, 15)
-  ctx.fillStyle = INK
-  ctx.fill()
-}
-
-function paintSheen(ctx, W, H) {
-  ctx.save()
-  roundRect(ctx, 20, 20, W - 40, H - 40, 40)
-  ctx.clip()
-  const sheen = ctx.createLinearGradient(0, 0, W, H * 0.6)
-  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.18)')
-  sheen.addColorStop(0.45, 'rgba(255, 255, 255, 0)')
-  ctx.fillStyle = sheen
+function paintPaper(ctx, W, H, rng, heavy) {
+  const base = ctx.createLinearGradient(0, 0, W, H)
+  base.addColorStop(0, '#ebe3cd')
+  base.addColorStop(0.5, '#e3dbc2')
+  base.addColorStop(1, '#d3cab0')
+  ctx.fillStyle = base
   ctx.fillRect(0, 0, W, H)
+
+  ctx.save()
+  ctx.lineCap = 'round'
+  for (let i = 0; i < 34; i++) {
+    const x = rng() * W * 1.1 - W * 0.05
+    const wobble = 6 + rng() * 16
+    ctx.strokeStyle = `rgba(122, 142, 168, ${(0.07 + rng() * 0.1).toFixed(3)})`
+    ctx.lineWidth = 0.8 + rng() * 0.9
+    ctx.beginPath()
+    ctx.moveTo(x + (rng() - 0.5) * 20, -10)
+    ctx.bezierCurveTo(x + wobble, H * 0.33, x - wobble, H * 0.66, x + (rng() - 0.5) * 24, H + 10)
+    ctx.stroke()
+  }
+  for (let i = 0; i < 20; i++) {
+    const y = rng() * H * 1.1 - H * 0.05
+    const wobble = 5 + rng() * 13
+    ctx.strokeStyle = `rgba(122, 142, 168, ${(0.06 + rng() * 0.09).toFixed(3)})`
+    ctx.lineWidth = 0.7 + rng() * 0.8
+    ctx.beginPath()
+    ctx.moveTo(-10, y + (rng() - 0.5) * 16)
+    ctx.bezierCurveTo(W * 0.33, y + wobble, W * 0.66, y - wobble, W + 10, y + (rng() - 0.5) * 18)
+    ctx.stroke()
+  }
+  for (let i = 0; i < 14; i++) {
+    const x0 = rng() * W
+    const y0 = rng() * H
+    const len = 60 + rng() * 150
+    const angle = (rng() < 0.5 ? 1 : -1) * (0.5 + rng() * 0.5)
+    ctx.strokeStyle = `rgba(122, 142, 168, ${(0.05 + rng() * 0.08).toFixed(3)})`
+    ctx.lineWidth = 0.7 + rng() * 0.7
+    ctx.beginPath()
+    ctx.moveTo(x0, y0)
+    ctx.quadraticCurveTo(
+      x0 + Math.cos(angle) * len * 0.5 + (rng() - 0.5) * 22,
+      y0 + Math.sin(angle) * len * 0.5 + (rng() - 0.5) * 22,
+      x0 + Math.cos(angle) * len,
+      y0 + Math.sin(angle) * len,
+    )
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  const dots = heavy ? 15000 : 7000
+  for (let i = 0; i < dots; i++) {
+    const x = rng() * W
+    const y = rng() * H
+    const radius = 0.35 + rng() * 1.05
+    ctx.fillStyle = rng() < 0.45
+      ? `rgba(255, 252, 240, ${(0.05 + rng() * 0.12).toFixed(3)})`
+      : `rgba(92, 82, 60, ${(0.03 + rng() * 0.1).toFixed(3)})`
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  if (heavy) {
+    for (let i = 0; i < 22; i++) {
+      const x = rng() * W
+      const y = rng() * H
+      const radius = 30 + rng() * 80
+      const blot = ctx.createRadialGradient(x, y, 0, x, y, radius)
+      const light = rng() < 0.5
+      blot.addColorStop(0, light ? 'rgba(250,246,234,0.35)' : 'rgba(96,86,64,0.14)')
+      blot.addColorStop(1, 'rgba(240,235,220,0)')
+      ctx.fillStyle = blot
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+    }
+  }
+
+  const scratches = heavy ? 110 : 40
+  ctx.save()
+  ctx.lineCap = 'round'
+  for (let i = 0; i < scratches; i++) {
+    const x = rng() * W
+    const y = rng() * H
+    const len = 8 + rng() * 34
+    const angle = rng() * Math.PI
+    ctx.strokeStyle = rng() < 0.5 ? `rgba(255,252,242,${(0.12 + rng() * 0.2).toFixed(3)})` : `rgba(88,78,58,${(0.08 + rng() * 0.16).toFixed(3)})`
+    ctx.lineWidth = 0.5 + rng() * 0.9
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len)
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  const vignette = ctx.createRadialGradient(W * 0.5, H * 0.45, H * 0.25, W * 0.5, H * 0.5, H * 0.78)
+  vignette.addColorStop(0, 'rgba(80,70,45,0)')
+  vignette.addColorStop(1, 'rgba(70,60,40,0.16)')
+  ctx.fillStyle = vignette
+  ctx.fillRect(0, 0, W, H)
+}
+
+function distressRegion(ctx, rng, x, y, w, h, amount, rgb = '236,230,212') {
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x, y, w, h)
+  ctx.clip()
+  for (let i = 0; i < amount; i++) {
+    const px = x + rng() * w
+    const py = y + rng() * h
+    ctx.fillStyle = `rgba(${rgb},${(0.06 + rng() * 0.34).toFixed(3)})`
+    ctx.beginPath()
+    ctx.arc(px, py, 0.4 + rng() * 1.25, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const lines = Math.max(4, Math.round(amount / 45))
+  ctx.lineCap = 'round'
+  for (let i = 0; i < lines; i++) {
+    const px = x + rng() * w
+    const py = y + rng() * h
+    ctx.strokeStyle = `rgba(${rgb},${(0.12 + rng() * 0.28).toFixed(3)})`
+    ctx.lineWidth = 0.6 + rng() * 0.9
+    ctx.beginPath()
+    ctx.moveTo(px, py)
+    ctx.lineTo(px + (rng() - 0.5) * 26, py + (rng() - 0.5) * 10)
+    ctx.stroke()
+  }
   ctx.restore()
 }
 
-function cornerFrame(ctx, x, y, w, h) {
+function drawSeal(ctx, cx, cy, radius) {
+  ctx.save()
+  ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+  ctx.fillStyle = NAVY
+  ctx.fill()
+  ctx.beginPath(); ctx.arc(cx, cy, radius - 4.5, 0, Math.PI * 2)
+  ctx.strokeStyle = PAPER_LIGHT
+  ctx.lineWidth = 1.6
+  ctx.stroke()
+  ctx.fillStyle = PAPER_LIGHT
+  setFont(ctx, radius * 0.8, DISPLAY)
+  ctx.textAlign = 'center'
+  ctx.fillText('AD', cx, cy + 1)
+  ctx.restore()
+}
+
+function cornerFrame(ctx, x, y, w, h, dot = 5) {
   ctx.strokeStyle = NAVY
-  ctx.lineWidth = 2
+  ctx.lineWidth = 1.5
   ctx.strokeRect(x, y, w, h)
-  ctx.fillStyle = INK
+  ctx.fillStyle = NAVY
   for (const [cx, cy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
     ctx.beginPath()
-    ctx.arc(cx, cy, 6, 0, Math.PI * 2)
+    ctx.arc(cx, cy, dot, 0, Math.PI * 2)
     ctx.fill()
   }
 }
 
-function drawOcean(ctx, x, y, w, h) {
+function paintOcean(ctx, x, y, w, h, rng) {
   ctx.save()
-  roundRect(ctx, x, y, w, h, 4)
-  ctx.clip()
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip()
   const sea = ctx.createLinearGradient(0, y, 0, y + h)
-  sea.addColorStop(0, '#2c5577')
-  sea.addColorStop(1, '#0d1b2b')
+  sea.addColorStop(0, '#1f3f59')
+  sea.addColorStop(0.35, '#123043')
+  sea.addColorStop(0.75, '#0a1f2f')
+  sea.addColorStop(1, '#06141f')
   ctx.fillStyle = sea
   ctx.fillRect(x, y, w, h)
-  ctx.strokeStyle = 'rgba(190, 220, 245, 0.22)'
-  ctx.lineWidth = 3
-  for (let row = 0; row * 34 < h; row++) {
-    const baseY = y + 20 + row * 34
+  for (let i = 0; i < 170; i++) {
+    const py = y + rng() * h
+    const len = 30 + rng() * 150
+    const px = x - 40 + rng() * (w + 40)
+    const amp = 2 + rng() * 7
+    const thick = 0.8 + rng() * 2.6
+    const light = rng() < 0.55
+    ctx.strokeStyle = light
+      ? `rgba(190, 215, 234, ${(0.04 + rng() * 0.18).toFixed(3)})`
+      : `rgba(5, 18, 33, ${(0.1 + rng() * 0.22).toFixed(3)})`
+    ctx.lineWidth = thick
     ctx.beginPath()
-    for (let i = 0; i <= 24; i++) {
-      const px = x + (w * i) / 24
-      const py = baseY + Math.sin((i / 24) * Math.PI * 4 + row * 0.7) * 9
-      if (i === 0) ctx.moveTo(px, py)
-      else ctx.lineTo(px, py)
-    }
+    ctx.moveTo(px, py)
+    ctx.bezierCurveTo(px + len * 0.3, py - amp, px + len * 0.65, py + amp, px + len, py + (rng() - 0.5) * 6)
     ctx.stroke()
+  }
+  for (let i = 0; i < 280; i++) {
+    const px = x + rng() * w
+    const py = y + rng() * rng() * h
+    ctx.fillStyle = `rgba(219, 233, 244, ${(0.06 + rng() * 0.26).toFixed(3)})`
+    ctx.beginPath()
+    ctx.arc(px, py, 0.4 + rng() * 1.2, 0, Math.PI * 2)
+    ctx.fill()
   }
   ctx.restore()
 }
 
-function drawSilhouette(ctx, x, y, w, h) {
-  const cx = x + w / 2
+function drawSilhouette(ctx) {
   ctx.save()
-  roundRect(ctx, x, y, w, h, 4)
-  ctx.clip()
-  ctx.fillStyle = 'rgba(12, 20, 36, 0.55)'
+  const jacket = ctx.createLinearGradient(0, 180, 0, 880)
+  jacket.addColorStop(0, '#25364f')
+  jacket.addColorStop(0.45, '#182640')
+  jacket.addColorStop(1, '#0b1322')
+  ctx.fillStyle = jacket
   ctx.beginPath()
-  ctx.arc(cx, y + h * 0.36, w * 0.19, 0, Math.PI * 2)
+  ctx.moveTo(128, 862)
+  ctx.bezierCurveTo(132, 620, 170, 440, 268, 382)
+  ctx.quadraticCurveTo(330, 356, 392, 382)
+  ctx.bezierCurveTo(490, 440, 528, 620, 532, 862)
+  ctx.closePath()
   ctx.fill()
   ctx.beginPath()
-  ctx.ellipse(cx, y + h * 1.02, w * 0.42, h * 0.5, 0, 0, Math.PI * 2)
+  ctx.rect(302, 292, 56, 74)
   ctx.fill()
+  ctx.beginPath()
+  ctx.arc(330, 244, 70, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#cbc3ae'
+  ctx.beginPath()
+  ctx.moveTo(306, 380)
+  ctx.lineTo(330, 424)
+  ctx.lineTo(354, 380)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(7, 13, 24, 0.85)'
+  ctx.lineWidth = 5
+  ctx.beginPath()
+  ctx.moveTo(292, 388)
+  ctx.lineTo(330, 470)
+  ctx.lineTo(304, 540)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(368, 388)
+  ctx.lineTo(330, 470)
+  ctx.lineTo(356, 540)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(186, 205, 226, 0.22)'
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.moveTo(148, 800)
+  ctx.bezierCurveTo(150, 610, 182, 448, 264, 388)
+  ctx.stroke()
   ctx.restore()
 }
 
@@ -444,213 +596,518 @@ function drawContain(ctx, image, x, y, w, h) {
   ctx.drawImage(image, x + (w - dw) / 2, y + h - dh, dw, dh)
 }
 
-function drawChromeLoop(ctx, cx, cy, r, startAngle, endAngle) {
+function paintChrome(ctx, width, pathFn, gradient) {
   ctx.save()
   ctx.lineCap = 'round'
-  ctx.lineWidth = 16
-  const chrome = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r)
-  chrome.addColorStop(0, '#f8fafc')
-  chrome.addColorStop(0.45, '#8b93a1')
-  chrome.addColorStop(0.7, '#e2e8f0')
-  chrome.addColorStop(1, '#4b5563')
-  ctx.strokeStyle = chrome
-  ctx.beginPath()
-  ctx.arc(cx, cy, r, startAngle, endAngle)
+  ctx.lineJoin = 'round'
+  ctx.beginPath(); pathFn(ctx)
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
+  ctx.shadowBlur = 10
+  ctx.shadowOffsetY = 5
+  ctx.strokeStyle = '#161d2b'
+  ctx.lineWidth = width + 5
   ctx.stroke()
+  ctx.shadowColor = 'transparent'
+  ctx.shadowBlur = 0
+  ctx.shadowOffsetY = 0
+  const fill = ctx.createLinearGradient(gradient[0], gradient[1], gradient[2], gradient[3])
+  fill.addColorStop(0, '#f8fafc')
+  fill.addColorStop(0.2, '#cdd6e2')
+  fill.addColorStop(0.42, '#7c8798')
+  fill.addColorStop(0.58, '#f1f5f9')
+  fill.addColorStop(0.78, '#8e99aa')
+  fill.addColorStop(1, '#2c3648')
+  ctx.beginPath(); pathFn(ctx)
+  ctx.strokeStyle = fill
+  ctx.lineWidth = width
+  ctx.stroke()
+  ctx.save()
+  ctx.translate(-width * 0.16, -width * 0.2)
+  ctx.beginPath(); pathFn(ctx)
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)'
+  ctx.lineWidth = Math.max(2, width * 0.2)
+  ctx.stroke()
+  ctx.restore()
+  ctx.save()
+  ctx.translate(width * 0.2, width * 0.24)
+  ctx.beginPath(); pathFn(ctx)
+  ctx.strokeStyle = 'rgba(12, 18, 30, 0.35)'
+  ctx.lineWidth = Math.max(2, width * 0.16)
+  ctx.stroke()
+  ctx.restore()
   ctx.restore()
 }
 
-function drawStripes(ctx, x, y, w, h) {
-  ctx.save()
+function paintCard(canvas, photo) {
+  const ctx = canvas.getContext('2d')
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.setTransform(PAINT_SCALE, 0, 0, PAINT_SCALE, 0, 0)
+  const W = FRONT_W
+  const H = FRONT_H
+  ctx.textBaseline = 'middle'
+  const rng = createRng(11)
+  paintPaper(ctx, W, H, rng, false)
+
+  paintOcean(ctx, 54, 292, 440, 556, rng)
+
+  ctx.fillStyle = NAVY
+  ctx.fillRect(50, 36, 172, 46)
+  ctx.fillStyle = PAPER_LIGHT
+  fitText(ctx, 'FULLSTACK', 136, 60, 152, 34, DISPLAY, { align: 'center' })
+
+  ctx.strokeStyle = NAVY
+  ctx.lineWidth = 1.5
   ctx.beginPath()
-  ctx.rect(x, y, w, h)
-  ctx.clip()
-  ctx.fillStyle = PAPER
-  ctx.fillRect(x, y, w, h)
-  ctx.fillStyle = INK
-  for (let offset = -h; offset < w + h; offset += 24) {
+  ctx.moveTo(222, 59)
+  ctx.lineTo(256, 59)
+  ctx.lineTo(256, 94)
+  ctx.stroke()
+
+  drawSeal(ctx, 462, 60, 29)
+  ctx.fillStyle = NAVY
+  setFont(ctx, 15, BODY, 800)
+  ctx.textAlign = 'left'
+  ctx.fillText('UNIVERSITAS', 504, 42)
+  ctx.fillText('AMIKOM', 504, 62)
+  ctx.fillText('YOGYAKARTA', 504, 82)
+
+  cornerFrame(ctx, 22, 94, 616, 150)
+  ctx.fillStyle = NAVY
+  fitText(ctx, 'DEVELOPER', 46, 170, 560, 176, DISPLAY, { fill: true })
+
+  cornerFrame(ctx, 486, 288, 138, 540)
+  ctx.save()
+  ctx.translate(562, 558)
+  ctx.rotate(-Math.PI / 2)
+  ctx.fillStyle = NAVY
+  fitText(ctx, 'SISTEM INFORMASI', 0, 0, 486, 92, DISPLAY, { align: 'center', fill: true })
+  ctx.restore()
+
+  ctx.save()
+  ctx.translate(226, 180)
+  ctx.rotate(-0.19)
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.28)'
+  ctx.shadowBlur = 5
+  ctx.shadowOffsetY = 2
+  ctx.fillStyle = PAPER_LIGHT
+  ctx.fillRect(-52, -23, 104, 46)
+  ctx.shadowColor = 'transparent'
+  ctx.shadowBlur = 0
+  ctx.shadowOffsetY = 0
+  ctx.fillStyle = NAVY
+  ctx.save()
+  ctx.transform(1, 0, -0.16, 1, 0, 0)
+  fitText(ctx, 'CREATIVE', -43, -7, 88, 19, BODY, { align: 'left', weight: 900 })
+  ctx.restore()
+  ctx.save()
+  ctx.beginPath(); ctx.rect(-48, 3, 96, 16); ctx.clip()
+  ctx.fillStyle = NAVY
+  for (let x = -72; x < 60; x += 17) {
     ctx.beginPath()
-    ctx.moveTo(x + offset, y + h)
-    ctx.lineTo(x + offset + h, y)
-    ctx.lineTo(x + offset + h + 12, y)
-    ctx.lineTo(x + offset + 12, y + h)
+    ctx.moveTo(x + 12, 19)
+    ctx.lineTo(x + 26, 3)
+    ctx.lineTo(x + 34, 3)
+    ctx.lineTo(x + 20, 19)
     ctx.closePath()
     ctx.fill()
   }
   ctx.restore()
+  ctx.restore()
+
+  if (photo) {
+    drawContain(ctx, photo, 24, 40, 552, 810)
+  } else {
+    drawSilhouette(ctx)
+  }
+
+  ctx.save()
+  ctx.translate(262, 704)
+  ctx.rotate(-0.045)
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.38)'
+  ctx.shadowBlur = 9
+  ctx.shadowOffsetY = 4
+  ctx.fillStyle = PAPER_LIGHT
+  ctx.fillRect(-182, -33, 364, 66)
+  ctx.shadowColor = 'transparent'
+  ctx.shadowBlur = 0
+  ctx.shadowOffsetY = 0
+  ctx.fillStyle = NAVY_DEEP
+  fitText(ctx, profile.name.toUpperCase(), 0, 2, 336, 40, DISPLAY, { align: 'center' })
+  ctx.restore()
+
+  ctx.fillStyle = NAVY_DEEP
+  ctx.beginPath()
+  ctx.moveTo(0, 846)
+  ctx.lineTo(W, 844)
+  ctx.lineTo(W, H)
+  ctx.lineTo(0, H)
+  ctx.closePath()
+  ctx.fill()
+  distressRegion(ctx, rng, 0, 844, W, H - 844, 420)
+
+  ctx.fillStyle = PAPER_LIGHT
+  fitText(ctx, 'PORTFOLIO', 34, 928, 268, 84, DISPLAY, { fill: true })
+
+  ctx.strokeStyle = 'rgba(240, 235, 220, 0.85)'
+  ctx.lineWidth = 1.5
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath()
+    ctx.arc(346 + i * 12, 928, 16, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+
+  ctx.fillStyle = PAPER_LIGHT
+  ctx.textAlign = 'left'
+  setFont(ctx, 17, BODY, 500)
+  ctx.fillText('Klaten,', 432, 918)
+  ctx.fillText('Indonesia', 432, 944)
+
+  paintChrome(ctx, 24, (c) => c.ellipse(-25, 868, 115, 118, 0, -1.32, 1.32), [0, 745, 95, 990])
+  paintChrome(ctx, 20, (c) => c.ellipse(120, 1035, 95, 62, 0, -2.7, -0.45), [30, 970, 220, 1000])
+  paintChrome(ctx, 24, (c) => c.ellipse(650, 879, 118, 110, 0, 2.0, 4.28), [535, 775, 655, 985])
+  paintChrome(ctx, 20, (c) => c.ellipse(640, 1040, 78, 58, 0, -2.6, -0.55), [560, 975, 660, 1000])
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
 }
 
-function drawQr(ctx, qr, x, y, size) {
+function roughRectPath(ctx, x, y, w, h, jitter, rng, step = 16) {
+  ctx.beginPath()
+  const edge = (x0, y0, x1, y1, nx, ny) => {
+    const len = Math.hypot(x1 - x0, y1 - y0)
+    const count = Math.max(2, Math.round(len / step))
+    for (let i = 0; i <= count; i++) {
+      const t = i / count
+      const j = i === 0 || i === count ? 0 : (rng() - 0.5) * 2 * jitter
+      const px = x0 + (x1 - x0) * t + nx * j
+      const py = y0 + (y1 - y0) * t + ny * j
+      if (x0 === x && y0 === y && i === 0) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+    }
+  }
+  edge(x, y, x + w, y, 0, -1)
+  edge(x + w, y, x + w, y + h, 1, 0)
+  edge(x + w, y + h, x, y + h, 0, 1)
+  edge(x, y + h, x, y, -1, 0)
+  ctx.closePath()
+}
+
+function drawQr(ctx, qr, x, y, size, color) {
   const count = qr.modules.size
   const quiet = 2
   const cell = size / (count + quiet * 2)
-  ctx.fillStyle = NAVY
+  ctx.fillStyle = color
   for (let row = 0; row < count; row++) {
     for (let col = 0; col < count; col++) {
       if (qr.modules.get(row, col)) {
-        ctx.fillRect(x + (col + quiet) * cell, y + (row + quiet) * cell, cell + 0.3, cell + 0.3)
+        ctx.fillRect(x + (col + quiet) * cell, y + (row + quiet) * cell, cell + 0.35, cell + 0.35)
       }
     }
   }
 }
 
-function paintCard(canvas, photo) {
-  const ctx = canvas.getContext('2d')
-  const { width: W, height: H } = canvas
-  ctx.clearRect(0, 0, W, H)
-  ctx.textBaseline = 'middle'
-  paintShell(ctx, W, H)
-
-  roundRect(ctx, 48, 96, 214, 60, 6)
-  ctx.fillStyle = TAG_NAVY
-  ctx.fill()
-  ctx.fillStyle = PAPER
-  fitText(ctx, 'FULLSTACK', 155, 127, 180, 40, DISPLAY, { align: 'center' })
-
-  ctx.beginPath()
-  ctx.arc(W - 252, 126, 36, 0, Math.PI * 2)
-  ctx.fillStyle = TAG_NAVY
-  ctx.fill()
-  ctx.fillStyle = PAPER
-  setFont(ctx, 24, BODY, 800)
-  ctx.textAlign = 'center'
-  ctx.fillText('AD', W - 252, 127)
-
-  ctx.fillStyle = NAVY
-  setFont(ctx, 19, BODY, 800)
-  ctx.textAlign = 'right'
-  ctx.fillText('UNIVERSITAS', W - 52, 104)
-  ctx.fillText('AMIKOM', W - 52, 126)
-  ctx.fillText('YOGYAKARTA', W - 52, 148)
-
+function paintFlourish(ctx) {
   ctx.save()
-  ctx.translate(48, 260)
-  ctx.scale(1, 1.05)
-  ctx.fillStyle = NAVY
-  fitText(ctx, 'DEVELOPER', 0, 0, W - 96, 180, DISPLAY, { fill: true })
-  ctx.restore()
-
-  cornerFrame(ctx, 46, 300, 462, 540)
-  cornerFrame(ctx, W - 134, 300, 84, 540)
-  drawOcean(ctx, 66, 430, 250, 380)
-
-  if (photo) {
-    drawContain(ctx, photo, 60, 250, 450, 580)
-  } else {
-    drawSilhouette(ctx, 60, 250, 450, 580)
+  ctx.fillStyle = NAVY_DEEP
+  ctx.strokeStyle = NAVY_DEEP
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  const stroke = (width, fn) => {
+    ctx.lineWidth = width
+    ctx.beginPath()
+    fn(ctx)
+    ctx.stroke()
   }
-
-  ctx.save()
-  ctx.translate(W - 92, 570)
-  ctx.rotate(-Math.PI / 2)
-  ctx.fillStyle = NAVY
-  fitText(ctx, 'SISTEM INFORMASI', 0, 0, 500, 74, DISPLAY, { align: 'center' })
+  stroke(5, (c) => {
+    c.moveTo(-10, 1008)
+    c.bezierCurveTo(18, 962, 46, 934, 84, 930)
+    c.bezierCurveTo(114, 927, 130, 946, 116, 962)
+    c.bezierCurveTo(104, 974, 86, 962, 94, 948)
+  })
+  stroke(4, (c) => {
+    c.moveTo(-8, 982)
+    c.bezierCurveTo(10, 938, 34, 896, 68, 872)
+    c.bezierCurveTo(92, 855, 114, 864, 104, 884)
+    c.bezierCurveTo(95, 898, 78, 892, 80, 878)
+  })
+  stroke(3.5, (c) => {
+    c.moveTo(-8, 954)
+    c.bezierCurveTo(4, 906, 10, 864, 34, 836)
+    c.bezierCurveTo(50, 816, 74, 824, 66, 846)
+    c.bezierCurveTo(59, 862, 42, 852, 48, 840)
+  })
+  stroke(3, (c) => {
+    c.moveTo(-6, 920)
+    c.bezierCurveTo(-2, 888, 8, 862, 20, 846)
+    c.bezierCurveTo(24, 866, 14, 890, 4, 906)
+  })
+  const leaf = (cx, cy, rx, ry, rot) => {
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(rot)
+    ctx.beginPath()
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+  leaf(48, 918, 22, 8, -0.72)
+  leaf(82, 896, 21, 7.5, -0.52)
+  leaf(28, 890, 18, 7, -1.02)
+  leaf(56, 850, 20, 7.5, -0.82)
+  leaf(14, 938, 17, 7, -1.18)
+  leaf(104, 936, 16, 6, 0.42)
+  leaf(28, 976, 18, 7, -0.45)
   ctx.restore()
-
-  ctx.save()
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)'
-  ctx.shadowBlur = 10
-  ctx.shadowOffsetY = 4
-  roundRect(ctx, 70, 782, 430, 58, 4)
-  ctx.fillStyle = PAPER
-  ctx.fill()
-  ctx.restore()
-  ctx.fillStyle = INK
-  fitText(ctx, profile.name.toUpperCase(), 90, 811, 392, 40, DISPLAY)
-
-  roundRect(ctx, 22, 866, W - 44, 114, 40)
-  ctx.fillStyle = BAND_NAVY
-  ctx.fill()
-  ctx.fillStyle = PAPER
-  fitText(ctx, 'PORTFOLIO', 88, 928, 300, 92, DISPLAY)
-  setFont(ctx, 20, BODY, 600)
-  ctx.textAlign = 'right'
-  ctx.fillText('Klaten,', W - 112, 910)
-  ctx.fillText('Indonesia', W - 112, 936)
-
-  drawChromeLoop(ctx, 40, 896, 42, Math.PI * 0.35, Math.PI * 1.85)
-  drawChromeLoop(ctx, W - 40, 896, 42, Math.PI * 1.15, Math.PI * 2.65)
-
-  paintSheen(ctx, W, H)
 }
 
 function paintCardBack(canvas) {
   const ctx = canvas.getContext('2d')
-  const { width: W, height: H } = canvas
-  ctx.clearRect(0, 0, W, H)
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.setTransform(PAINT_SCALE, 0, 0, PAINT_SCALE, 0, 0)
+  const W = FRONT_W
+  const H = FRONT_H
   ctx.textBaseline = 'middle'
-  paintShell(ctx, W, H)
+  const rng = createRng(29)
+  paintPaper(ctx, W, H, rng, true)
 
-  drawStripes(ctx, 44, 96, 40, 62)
-  roundRect(ctx, 84, 96, 230, 62, 4)
-  ctx.fillStyle = PAPER
-  ctx.fill()
-  ctx.fillStyle = NAVY
-  fitText(ctx, 'SCAN HERE', 199, 127, 200, 42, DISPLAY, { align: 'center' })
-
-  ctx.beginPath()
-  ctx.arc(W - 100, 126, 36, 0, Math.PI * 2)
-  ctx.fillStyle = TAG_NAVY
-  ctx.fill()
-  ctx.fillStyle = PAPER
-  setFont(ctx, 24, BODY, 800)
-  ctx.textAlign = 'center'
-  ctx.fillText('AD', W - 100, 127)
-  ctx.fillStyle = NAVY
-  setFont(ctx, 17, BODY, 800)
-  ctx.textAlign = 'right'
-  ctx.fillText('UNIVERSITAS', W - 150, 104)
-  ctx.fillText('AMIKOM', W - 150, 126)
-  ctx.fillText('YOGYAKARTA', W - 150, 148)
-
-  roundRect(ctx, 96, 230, 440, 560, 18)
-  ctx.fillStyle = TAG_NAVY
-  ctx.fill()
-  roundRect(ctx, 110, 244, 412, 532, 12)
-  ctx.strokeStyle = 'rgba(244, 239, 224, 0.28)'
-  ctx.lineWidth = 2
-  ctx.stroke()
+  ctx.fillStyle = NAVY_DEEP
+  ctx.fillRect(546, 0, W - 546, H)
+  distressRegion(ctx, rng, 546, 0, W - 546, H, 520)
 
   ctx.fillStyle = PAPER
-  fitText(ctx, 'HUBUNGI SAYA', 316, 300, 380, 58, DISPLAY, { align: 'center' })
-  roundRect(ctx, 166, 350, 300, 300, 10)
-  ctx.fillStyle = PAPER
-  ctx.fill()
-  drawQr(ctx, qrCode, 166, 350, 300)
-  fitText(ctx, githubLink.value, 316, 698, 380, 26, BODY, { align: 'center', weight: 700 })
-
-  drawStripes(ctx, 48, 230, 34, 560)
+  for (let i = 0; i < 3; i++) {
+    const bx = 560 + i * 26
+    ctx.beginPath()
+    ctx.moveTo(bx, 92)
+    ctx.lineTo(bx + 16, 92)
+    ctx.lineTo(bx + 48, 16)
+    ctx.lineTo(bx + 32, 16)
+    ctx.closePath()
+    ctx.fill()
+  }
 
   ctx.save()
-  ctx.translate(W - 80, 510)
-  ctx.rotate(-Math.PI / 2)
-  ctx.fillStyle = NAVY
-  fitText(ctx, 'CREATIVE WEB DEVELOPER', 0, 0, 540, 58, DISPLAY, { align: 'center' })
+  ctx.translate(602, 520)
+  ctx.rotate(Math.PI / 2)
+  ctx.fillStyle = PAPER
+  fitText(ctx, 'SISTEM INFORMASI', 0, 0, 600, 80, DISPLAY, { align: 'center', fill: true })
   ctx.restore()
 
-  roundRect(ctx, 22, 826, W - 44, 154, 40)
-  ctx.fillStyle = BAND_NAVY
+  drawSeal(ctx, 348, 86, 35)
+  ctx.fillStyle = NAVY
+  setFont(ctx, 20, BODY, 800)
+  ctx.textAlign = 'left'
+  ctx.fillText('UNIVERSITAS', 396, 64)
+  ctx.fillText('AMIKOM', 396, 88)
+  ctx.fillText('YOGYAKARTA', 396, 112)
+
+  ctx.save()
+  ctx.translate(150, 100)
+  ctx.rotate(-0.16)
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.32)'
+  ctx.shadowBlur = 7
+  ctx.shadowOffsetY = 3
+  ctx.fillStyle = PAPER_LIGHT
+  ctx.beginPath()
+  ctx.moveTo(-126, -48)
+  ctx.lineTo(126, -48)
+  ctx.lineTo(106, -4)
+  ctx.lineTo(118, 46)
+  ctx.lineTo(-118, 46)
+  ctx.lineTo(-106, -4)
+  ctx.closePath()
   ctx.fill()
+  ctx.shadowColor = 'transparent'
+  ctx.shadowBlur = 0
+  ctx.shadowOffsetY = 0
+  ctx.save()
+  ctx.transform(1, 0, -0.14, 1, 0, 0)
+  ctx.fillStyle = NAVY_DEEP
+  fitText(ctx, 'SCAN HERE', 4, -17, 204, 48, DISPLAY, { align: 'center', fill: true })
+  ctx.restore()
+  ctx.save()
+  ctx.beginPath(); ctx.rect(-110, 6, 220, 30); ctx.clip()
+  ctx.fillStyle = NAVY_DEEP
+  for (let x = -136; x < 130; x += 42) {
+    ctx.beginPath()
+    ctx.moveTo(x + 30, 40)
+    ctx.lineTo(x + 46, 4)
+    ctx.lineTo(x + 70, 4)
+    ctx.lineTo(x + 54, 40)
+    ctx.closePath()
+    ctx.fill()
+  }
+  ctx.restore()
+  ctx.restore()
+
+  // Panel kertas sobek di belakang panel navy
+  ctx.fillStyle = 'rgba(246, 241, 228, 0.92)'
+  roughRectPath(ctx, 44, 176, 486, 590, 5, rng)
+  ctx.fill()
+
+  ctx.fillStyle = NAVY_DEEP
+  roughRectPath(ctx, 58, 190, 460, 560, 3, rng)
+  ctx.fill()
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(58, 190, 460, 560)
+  ctx.clip()
+  distressRegion(ctx, rng, 58, 190, 460, 560, 1100)
   ctx.fillStyle = PAPER
-  fitText(ctx, profile.name.toUpperCase(), W / 2, 884, 560, 58, DISPLAY, { align: 'center' })
+  for (let i = 0; i < 5; i++) {
+    const bx = 88 + i * 6
+    const by = 258 + i * 64
+    ctx.beginPath()
+    ctx.moveTo(bx + 20, by)
+    ctx.lineTo(bx + 50, by)
+    ctx.lineTo(bx + 34, by + 44)
+    ctx.lineTo(bx + 4, by + 44)
+    ctx.closePath()
+    ctx.fill()
+  }
+  ctx.fillStyle = PAPER_LIGHT
+  fitText(ctx, 'HUBUNGI SAYA', 288, 252, 390, 52, DISPLAY, { align: 'center', fill: true })
+  ctx.fillStyle = PAPER_LIGHT
+  setFont(ctx, 22, BODY, 600)
+  ctx.textAlign = 'center'
+  ctx.fillText('LEWAT GITHUB', 288, 304)
+  ctx.fillRect(112, 304, 42, 1.8)
+  ctx.fillRect(422, 304, 42, 1.8)
+  drawQr(ctx, qrCode, 148, 346, 334, PAPER_LIGHT)
+  setFont(ctx, 16, BODY, 700)
+  ctx.fillStyle = PAPER_LIGHT
+  ctx.fillText(githubLink.value, 315, 710)
+  ctx.restore()
+
+  paintFlourish(ctx)
+
+  ctx.fillStyle = NAVY_DEEP
+  roughRectPath(ctx, 58, 840, 492, 118, 4, rng)
+  ctx.fill()
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(58, 840, 492, 118)
+  ctx.clip()
+  distressRegion(ctx, rng, 58, 840, 492, 118, 320)
+  ctx.fillStyle = PAPER_LIGHT
+  fitText(ctx, profile.name.toUpperCase(), 304, 878, 430, 44, DISPLAY, { align: 'center', fill: true })
   setFont(ctx, 24, BODY, 600)
   ctx.textAlign = 'center'
-  ctx.fillText(profile.roles[1], W / 2, 936)
+  ctx.fillText(profile.roles[1], 304, 920)
+  ctx.fillRect(120, 920, 46, 1.8)
+  ctx.fillRect(442, 920, 46, 1.8)
+  ctx.restore()
 
-  paintSheen(ctx, W, H)
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
 }
 
 function paintStrap(canvas) {
   const ctx = canvas.getContext('2d')
-  const { width: W, height: H } = canvas
-  ctx.fillStyle = '#101218'
+  const W = canvas.width
+  const H = canvas.height
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.fillStyle = '#010102'
   ctx.fillRect(0, 0, W, H)
-  ctx.fillStyle = '#2a2d36'
-  ctx.fillRect(0, 0, W, 10)
-  ctx.fillRect(0, H - 10, W, 10)
-  ctx.fillStyle = '#f1f5f9'
-  ctx.textBaseline = 'middle'
-  fitText(ctx, profile.name.toUpperCase(), 30, H / 2, 860, 84, BODY, { weight: 800 })
+  for (let y = 0; y < H; y += 5) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.02)'
+    ctx.fillRect(0, y, W, 1)
+  }
+  ctx.strokeStyle = '#f4f4f2'
+  ctx.lineWidth = 14
+  ctx.beginPath()
+  ctx.arc(W / 2, 178, 58, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.fillStyle = '#f4f4f2'
+  ctx.save()
+  ctx.translate(W / 2, 184)
+  ctx.transform(1, 0, -0.14, 1, 0, 0)
+  setFont(ctx, 88, BODY, 900)
+  ctx.textAlign = 'center'
+  ctx.fillText('A', 0, 0)
+  ctx.restore()
+  ctx.save()
+  ctx.translate(W / 2, 612)
+  ctx.rotate(Math.PI / 2)
+  ctx.fillStyle = '#f4f4f2'
+  fitText(ctx, profile.brand, 0, 0, 690, 150, BODY, { align: 'center', weight: 800 })
+  ctx.restore()
+}
+
+function roundedRectShape(path, x, y, w, h, r) {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2))
+  const s = radius * 0.4477
+  path.moveTo(x + radius, y)
+  path.lineTo(x + w - radius, y)
+  path.bezierCurveTo(x + w - s, y, x + w, y + s, x + w, y + radius)
+  path.lineTo(x + w, y + h - radius)
+  path.bezierCurveTo(x + w, y + h - s, x + w - s, y + h, x + w - radius, y + h)
+  path.lineTo(x + radius, y + h)
+  path.bezierCurveTo(x + s, y + h, x, y + h - s, x, y + h - radius)
+  path.lineTo(x, y + radius)
+  path.bezierCurveTo(x, y + s, x + s, y, x + radius, y)
+  path.closePath()
+}
+
+function makeNoiseNormalTexture(size, seed, repeatX, repeatY) {
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  const rng = createRng(seed)
+  const field = new Float32Array(size * size)
+  for (let i = 0; i < field.length; i++) field[i] = rng()
+  const sample = (x, y) => field[((y + size) % size) * size + ((x + size) % size)]
+  const img = ctx.createImageData(size, size)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (sample(x - 1, y) - sample(x + 1, y)) * 1.6
+      const dy = (sample(x, y - 1) - sample(x, y + 1)) * 1.6
+      const len = Math.hypot(dx, dy, 1)
+      const idx = (y * size + x) * 4
+      img.data[idx] = (dx / len * 0.5 + 0.5) * 255
+      img.data[idx + 1] = (dy / len * 0.5 + 0.5) * 255
+      img.data[idx + 2] = (1 / len * 0.5 + 0.5) * 255
+      img.data[idx + 3] = 255
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.repeat.set(repeatX, repeatY)
+  return texture
+}
+
+function createStudioEnvironment(renderer) {
+  const envScene = new THREE.Scene()
+  envScene.background = new THREE.Color(0.035, 0.035, 0.04)
+  const plane = new THREE.PlaneGeometry(1, 1)
+  const materials = []
+  const addLightPanel = (gray, position, scale, rotationZ = 0) => {
+    const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(gray, gray, gray), side: THREE.DoubleSide })
+    materials.push(material)
+    const mesh = new THREE.Mesh(plane, material)
+    mesh.position.set(...position)
+    mesh.scale.set(scale[0], scale[1], 1)
+    mesh.lookAt(0, 0, 0)
+    mesh.rotateZ(rotationZ)
+    envScene.add(mesh)
+  }
+  addLightPanel(2.6, [0, 4.5, 8], [9, 4])
+  addLightPanel(6, [-5.5, 0.5, 7], [0.9, 14])
+  addLightPanel(4, [5, -0.5, 8], [0.6, 14])
+  addLightPanel(3.5, [0, -1, 9], [24, 0.35], Math.PI / 3)
+  addLightPanel(2.5, [1, 2.5, 9], [24, 0.2], Math.PI / 3)
+  addLightPanel(1.4, [0, 6, -6], [12, 4])
+  addLightPanel(0.5, [0, -7, 1], [16, 6])
+  addLightPanel(0.9, [8, 0, -2], [4, 10])
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  const envTexture = pmrem.fromScene(envScene, 0.035)
+  pmrem.dispose()
+  plane.dispose()
+  materials.forEach((material) => material.dispose())
+  return envTexture
 }
 
 export default function Lanyard() {
@@ -665,12 +1122,14 @@ export default function Lanyard() {
 
     let renderer
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
     } catch {
       return undefined
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.setClearColor(0x000000, 0)
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1
     const canvas = renderer.domElement
     canvas.style.width = '100%'
     canvas.style.height = '100%'
@@ -678,12 +1137,15 @@ export default function Lanyard() {
     container.appendChild(canvas)
 
     const scene = new THREE.Scene()
+    const environment = createStudioEnvironment(renderer)
+    scene.environment = environment.texture
     const camera = new THREE.PerspectiveCamera(VIEW_ANGLE, 1, 0.1, 100)
     camera.position.set(0, 0, HALF_HEIGHT / Math.tan(THREE.MathUtils.degToRad(VIEW_ANGLE / 2)))
-    scene.add(new THREE.AmbientLight(0xffffff, 0.9))
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.2)
-    keyLight.position.set(3, 5, 8)
-    scene.add(keyLight)
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.05)
+    keyLight.position.set(-2.5, 4, 6)
+    const fillLight = new THREE.DirectionalLight(0xffffff, 0.22)
+    fillLight.position.set(3, -1, 4)
+    scene.add(keyLight, fillLight)
 
     const state = createPendant()
     state.body.inverseInertia.set(
@@ -694,67 +1156,154 @@ export default function Lanyard() {
     const params = buildParams(!reduceMotion)
 
     const cardCanvas = document.createElement('canvas')
-    cardCanvas.width = 660
-    cardCanvas.height = 1000
+    cardCanvas.width = Math.round(FRONT_W * PAINT_SCALE)
+    cardCanvas.height = Math.round(FRONT_H * PAINT_SCALE)
     const cardTexture = new THREE.CanvasTexture(cardCanvas)
     cardTexture.colorSpace = THREE.SRGBColorSpace
     cardTexture.anisotropy = renderer.capabilities.getMaxAnisotropy()
 
     const backCanvas = document.createElement('canvas')
-    backCanvas.width = 660
-    backCanvas.height = 1000
+    backCanvas.width = Math.round(FRONT_W * PAINT_SCALE)
+    backCanvas.height = Math.round(FRONT_H * PAINT_SCALE)
     const backTexture = new THREE.CanvasTexture(backCanvas)
     backTexture.colorSpace = THREE.SRGBColorSpace
     backTexture.anisotropy = renderer.capabilities.getMaxAnisotropy()
 
     const strapCanvas = document.createElement('canvas')
-    strapCanvas.width = 1024
-    strapCanvas.height = 192
+    strapCanvas.width = 256
+    strapCanvas.height = 1024
     const strapTexture = new THREE.CanvasTexture(strapCanvas)
     strapTexture.colorSpace = THREE.SRGBColorSpace
-    strapTexture.wrapS = THREE.RepeatWrapping
+    strapTexture.anisotropy = renderer.capabilities.getMaxAnisotropy()
 
-    const cardMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(CARD_WIDTH, CARD_HEIGHT),
-      new THREE.MeshStandardMaterial({ map: cardTexture, roughness: 0.5, alphaTest: 0.5 }),
-    )
-    cardMesh.position.z = 0.01
+    const paperNormal = makeNoiseNormalTexture(128, 19, 5, 7)
+    const fabricNormal = makeNoiseNormalTexture(128, 7, 3, 16)
 
-    const backMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(CARD_WIDTH, CARD_HEIGHT),
-      new THREE.MeshStandardMaterial({ map: backTexture, roughness: 0.5, alphaTest: 0.5 }),
-    )
-    backMesh.position.z = -0.01
+    const metalMaterial = new THREE.MeshStandardMaterial({ color: 0xd8dde5, metalness: 1, roughness: 0.18 })
+    const bodyMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0x03040a,
+      roughness: 0.35,
+      metalness: 0,
+      clearcoat: 1,
+      clearcoatRoughness: 0.08,
+    })
+    const faceMaterial = new THREE.MeshPhysicalMaterial({
+      map: cardTexture,
+      normalMap: paperNormal,
+      normalScale: new THREE.Vector2(0.06, 0.06),
+      roughness: 0.45,
+      metalness: 0,
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 0.35,
+    })
+    const backMaterial = new THREE.MeshPhysicalMaterial({
+      map: backTexture,
+      normalMap: paperNormal,
+      normalScale: new THREE.Vector2(0.06, 0.06),
+      roughness: 0.45,
+      metalness: 0,
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 0.35,
+    })
+    const strapMaterial = new THREE.MeshPhysicalMaterial({
+      map: strapTexture,
+      normalMap: fabricNormal,
+      normalScale: new THREE.Vector2(0.7, 0.7),
+      roughness: 0.82,
+      sheen: 0.35,
+      sheenRoughness: 0.5,
+      sheenColor: new THREE.Color(0.18, 0.18, 0.2),
+      envMapIntensity: 0.25,
+      side: THREE.DoubleSide,
+    })
+
+    const cardShape = new THREE.Shape()
+    roundedRectShape(cardShape, -CARD_WIDTH / 2, -CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT, CARD_RADIUS)
+    const slotPath = new THREE.Path()
+    roundedRectShape(slotPath, -SLOT_WIDTH / 2, SLOT_Y - SLOT_HEIGHT / 2, SLOT_WIDTH, SLOT_HEIGHT, SLOT_HEIGHT / 2)
+    cardShape.holes.push(slotPath)
+
+    const bodyDepth = 0.018 * CARD_SCALE
+    const bevel = 0.007 * CARD_SCALE
+    const bodyGeometry = new THREE.ExtrudeGeometry(cardShape, {
+      depth: bodyDepth,
+      bevelEnabled: true,
+      bevelThickness: bevel,
+      bevelSize: bevel,
+      bevelSegments: 5,
+      curveSegments: 24,
+    })
+    bodyGeometry.translate(0, 0, -bodyDepth / 2)
+    const faceGeometry = new THREE.ShapeGeometry(cardShape, 24)
+    const facePositions = faceGeometry.attributes.position
+    const faceUvs = faceGeometry.attributes.uv
+    for (let i = 0; i < facePositions.count; i++) {
+      faceUvs.setXY(i, (facePositions.getX(i) + CARD_WIDTH / 2) / CARD_WIDTH, (facePositions.getY(i) + CARD_HEIGHT / 2) / CARD_HEIGHT)
+    }
+    faceUvs.needsUpdate = true
+    const backGeometry = faceGeometry.clone()
+    const faceZ = (bodyDepth / 2 + bevel) * 1.03
+
+    const bodyMesh = new THREE.Mesh(bodyGeometry, bodyMaterial)
+    const frontMesh = new THREE.Mesh(faceGeometry, faceMaterial)
+    frontMesh.position.z = faceZ
+    const backMesh = new THREE.Mesh(backGeometry, backMaterial)
+    backMesh.position.z = -faceZ
     backMesh.rotation.y = Math.PI
-
-    const clipGeometry = new THREE.BoxGeometry(0.34, 0.14, 0.08)
-    const chromeMaterial = new THREE.MeshStandardMaterial({ color: 0xc7ced9, metalness: 0.6, roughness: 0.3 })
-    const clip = new THREE.Mesh(clipGeometry, chromeMaterial)
-    clip.position.set(0, HANG_Y, 0.04)
-
-    const ringGeometry = new THREE.TorusGeometry(0.07, 0.018, 12, 32)
-    const ring = new THREE.Mesh(ringGeometry, chromeMaterial)
-    ring.position.set(0, CARD_HEIGHT / 2 - 0.1, 0.03)
+    const cardRing = new THREE.Mesh(new THREE.TorusGeometry(0.095 * CARD_SCALE, 0.0135 * CARD_SCALE, 18, 72), metalMaterial)
+    cardRing.position.set(0, RING_Y, 0)
+    cardRing.rotation.y = Math.PI / 2 - 0.7
 
     const cardGroup = new THREE.Group()
-    cardGroup.add(cardMesh, backMesh, clip, ring)
+    cardGroup.add(bodyMesh, frontMesh, backMesh, cardRing)
+
+    const clipWidth = 0.2309 * CARD_SCALE
+    const clipHeight = 0.122 * CARD_SCALE
+    const clipShape = new THREE.Shape()
+    roundedRectShape(clipShape, -clipWidth / 2, -clipHeight / 2, clipWidth, clipHeight, 0.024 * CARD_SCALE)
+    const clipGeometry = new THREE.ExtrudeGeometry(clipShape, {
+      depth: 0.02 * CARD_SCALE,
+      bevelEnabled: true,
+      bevelThickness: 0.014 * CARD_SCALE,
+      bevelSize: 0.014 * CARD_SCALE,
+      bevelSegments: 6,
+      curveSegments: 10,
+    })
+    clipGeometry.translate(0, 0, -0.01 * CARD_SCALE)
+    const clipMesh = new THREE.Mesh(clipGeometry, metalMaterial)
+    clipMesh.position.set(0, 0.107 * CARD_SCALE, 0)
+    const linkGeometry = new THREE.TorusGeometry(0.036 * CARD_SCALE, 0.0105 * CARD_SCALE, 14, 40)
+    const linkMesh = new THREE.Mesh(linkGeometry, metalMaterial)
+    const clipGroup = new THREE.Group()
+    clipGroup.add(clipMesh, linkMesh)
+    scene.add(clipGroup)
 
     const strapGeometry = new THREE.BufferGeometry()
-    const strapPositions = new Float32Array((STRAP_SAMPLES + 1) * 6)
-    const strapUvs = new Float32Array((STRAP_SAMPLES + 1) * 4)
+    const ribbonVertexCount = RIBBON_SAMPLES * RIBBON_COLS
+    const strapPositions = new Float32Array(ribbonVertexCount * 3)
+    const strapNormals = new Float32Array(ribbonVertexCount * 3)
+    const strapUvs = new Float32Array(ribbonVertexCount * 2)
     const strapIndex = []
-    for (let i = 0; i <= STRAP_SAMPLES; i++) {
-      const u = (1 - i / STRAP_SAMPLES) * 0.9
-      strapUvs.set([u, 0, u, 1], i * 4)
+    for (let e = 0; e < RIBBON_SAMPLES; e++) {
+      for (let c = 0; c < RIBBON_COLS; c++) {
+        const idx = e * RIBBON_COLS + c
+        strapUvs[idx * 2] = RIBBON_ACROSS[c]
+        strapUvs[idx * 2 + 1] = 1 - e / (RIBBON_SAMPLES - 1)
+      }
     }
-    for (let i = 0; i < STRAP_SAMPLES; i++) {
-      const a = i * 2
-      strapIndex.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+    for (let e = 0; e < RIBBON_SAMPLES - 1; e++) {
+      for (let c = 0; c < RIBBON_COLS - 1; c++) {
+        const a = e * RIBBON_COLS + c
+        const b = a + RIBBON_COLS
+        strapIndex.push(a, b, a + 1, a + 1, b, b + 1)
+      }
     }
     strapGeometry.setAttribute('position', new THREE.BufferAttribute(strapPositions, 3))
+    strapGeometry.setAttribute('normal', new THREE.BufferAttribute(strapNormals, 3))
     strapGeometry.setAttribute('uv', new THREE.BufferAttribute(strapUvs, 2))
     strapGeometry.setIndex(strapIndex)
-    const strapMaterial = new THREE.MeshBasicMaterial({ map: strapTexture, side: THREE.DoubleSide })
     const strap = new THREE.Mesh(strapGeometry, strapMaterial)
     strap.frustumCulled = false
 
@@ -762,20 +1311,35 @@ export default function Lanyard() {
     world.add(cardGroup, strap)
     scene.add(world)
 
-    const strapCurve = new THREE.CatmullRomCurve3(state.nodes, false, 'centripetal')
-    const strapPoint = new THREE.Vector3()
-    const strapTangent = new THREE.Vector3()
+    const ribbonPoints = Array.from({ length: RIBBON_SAMPLES }, () => new THREE.Vector3())
+    const ribbonPreviousAcross = new THREE.Vector3(1, 0, 0)
+    const curvePoints = Array.from({ length: ROPE_SEGMENTS + 2 }, () => new THREE.Vector3())
+    let curve = null
+    let curvePointCount = 0
+    const upDir = new THREE.Vector3()
+    const acrossEnd = new THREE.Vector3()
+    const clipFacing = new THREE.Vector3()
+    const clipBasis = new THREE.Matrix4()
+    const tangent = new THREE.Vector3()
+    const toCamera = new THREE.Vector3()
+    const across = new THREE.Vector3()
+    const facing = new THREE.Vector3()
+    const acrossTwisted = new THREE.Vector3()
+    const facingFinal = new THREE.Vector3()
+    const tipEnd = new THREE.Vector3()
+    const tuckEnd = new THREE.Vector3()
+    const endPoint = new THREE.Vector3()
 
     const raycaster = new THREE.Raycaster()
     const pointer = new THREE.Vector2()
-    const cardTargets = [cardMesh, backMesh]
+    const cardTargets = [frontMesh, backMesh]
     let press = null
     let disposed = false
     let frameId = 0
     let last = performance.now()
     let inView = true
     let loadedPhoto = null
-    let released = reduceMotion
+    let released = false
     let introPending = !siteState.loaded
     let introOffset = 0
     let introStartedAt = null
@@ -797,7 +1361,10 @@ export default function Lanyard() {
       if (!introPending) return
       introPending = false
       released = true
-      if (reduceMotion) return
+      if (reduceMotion) {
+        resetRope(state, false)
+        return
+      }
       resetRope(state, true)
       introOffset = lastVisibleWidth * INTRO_SLIDE_WIDTHS
       introStartedAt = null
@@ -812,26 +1379,72 @@ export default function Lanyard() {
       const body = state.body
       cardGroup.position.copy(body.position)
       cardGroup.quaternion.copy(body.quaternion)
-      strapCurve.updateArcLengths()
-      const half = STRAP_WIDTH / 2
+
+      endPoint.copy(state.nodes[ROPE_SEGMENTS])
+      let lastNode = ROPE_SEGMENTS - 1
+      const tipLength = 0.236 * CARD_SCALE
+      while (lastNode > 0 && state.nodes[lastNode].distanceTo(endPoint) < tipLength * 1.1) lastNode--
+      const pointCount = lastNode + 3
+      if (!curve || pointCount !== curvePointCount) {
+        curvePointCount = pointCount
+        curve = new THREE.CatmullRomCurve3(curvePoints.slice(0, pointCount), false, 'centripetal')
+      }
+      for (let i = 0; i <= lastNode; i++) curvePoints[i].copy(state.nodes[i])
+      upDir.subVectors(state.nodes[lastNode], endPoint)
+      if (upDir.lengthSq() < 1e-8) upDir.set(0, 1, 0).applyQuaternion(body.quaternion)
+      upDir.normalize()
+      tipEnd.copy(endPoint).addScaledVector(upDir, tipLength)
+      tuckEnd.copy(endPoint).addScaledVector(upDir, 0.0885 * CARD_SCALE)
+      curvePoints[lastNode + 1].copy(tipEnd)
+      curvePoints[lastNode + 2].copy(tuckEnd)
+      curve.updateArcLengths()
+
+      for (let e = 0; e < RIBBON_SAMPLES; e++) curve.getPointAt(e / (RIBBON_SAMPLES - 1), ribbonPoints[e])
+      const curveLength = curve.getLength()
+      const tipFactor = 1 - tipEnd.distanceTo(tuckEnd) / Math.max(curveLength, 0.001)
+      const ropeLength = state.rest * ROPE_SEGMENTS
+      const ribbonWidth = STRAP_BASE_WIDTH / Math.pow(Math.max(1, curveLength / Math.max(ropeLength, 0.001)), 0.35)
       const twistTotal = reduceMotion ? 0 : state.twist
-      for (let i = 0; i <= STRAP_SAMPLES; i++) {
-        const u = i / STRAP_SAMPLES
-        strapCurve.getPointAt(u, strapPoint)
-        strapCurve.getTangentAt(u, strapTangent)
-        const length = Math.hypot(strapTangent.x, strapTangent.y) || 1
-        const sx = (-strapTangent.y / length) * half
-        const sy = (strapTangent.x / length) * half
-        const twist = -twistTotal * Math.pow(Math.min(1, u / 0.91), 1.3)
-        const cos = Math.cos(twist)
-        const sin = Math.sin(twist)
-        const p = strapPoint
-        strapPositions.set(
-          [p.x + sx * cos, p.y + sy * cos, 0.02 + half * sin, p.x - sx * cos, p.y - sy * cos, 0.02 - half * sin],
-          i * 6,
-        )
+      for (let e = 0; e < RIBBON_SAMPLES; e++) {
+        const before = ribbonPoints[Math.max(0, e - 1)]
+        const after = ribbonPoints[Math.min(RIBBON_SAMPLES - 1, e + 1)]
+        tangent.subVectors(after, before)
+        if (tangent.lengthSq() < 1e-12) tangent.set(0, -1, 0)
+        tangent.normalize()
+        toCamera.subVectors(camera.position, ribbonPoints[e]).normalize()
+        across.crossVectors(toCamera, tangent)
+        if (across.lengthSq() < 1e-10) across.copy(e > 0 ? ribbonPreviousAcross : v1.set(1, 0, 0))
+        across.normalize()
+        if (e > 0 && across.dot(ribbonPreviousAcross) < 0) across.negate()
+        ribbonPreviousAcross.copy(across)
+        const twist = -twistTotal * Math.pow(Math.min(1, e / (RIBBON_SAMPLES - 1) / tipFactor), 1.3)
+        facing.crossVectors(tangent, across)
+        acrossTwisted.copy(across).multiplyScalar(Math.cos(twist)).addScaledVector(facing, Math.sin(twist))
+        facingFinal.crossVectors(tangent, acrossTwisted)
+        const p = ribbonPoints[e]
+        for (let c = 0; c < RIBBON_COLS; c++) {
+          const offset = (RIBBON_ACROSS[c] - 0.5) * ribbonWidth
+          const idx = (e * RIBBON_COLS + c) * 3
+          strapPositions[idx] = p.x + acrossTwisted.x * offset
+          strapPositions[idx + 1] = p.y + acrossTwisted.y * offset
+          strapPositions[idx + 2] = p.z + acrossTwisted.z * offset
+          const [cosN, sinN] = RIBBON_NORMALS[c]
+          strapNormals[idx] = facingFinal.x * cosN + acrossTwisted.x * sinN
+          strapNormals[idx + 1] = facingFinal.y * cosN + acrossTwisted.y * sinN
+          strapNormals[idx + 2] = facingFinal.z * cosN + acrossTwisted.z * sinN
+        }
+        if (e === RIBBON_SAMPLES - 1) acrossEnd.copy(acrossTwisted)
       }
       strapGeometry.attributes.position.needsUpdate = true
+      strapGeometry.attributes.normal.needsUpdate = true
+
+      acrossEnd.addScaledVector(upDir, -acrossEnd.dot(upDir))
+      if (acrossEnd.lengthSq() < 1e-8) acrossEnd.set(1, 0, 0)
+      acrossEnd.normalize()
+      clipFacing.crossVectors(acrossEnd, upDir).normalize()
+      clipBasis.makeBasis(acrossEnd, upDir, clipFacing)
+      clipGroup.quaternion.setFromRotationMatrix(clipBasis)
+      clipGroup.position.copy(endPoint)
     }
 
     function frame(now) {
@@ -978,6 +1591,8 @@ export default function Lanyard() {
           document.fonts.load('800 40px Inter'),
           document.fonts.load('600 40px Inter'),
           document.fonts.load('700 40px Inter'),
+          document.fonts.load('500 20px Inter'),
+          document.fonts.load('900 40px Inter'),
         ])
       } catch {
         // Tekstur tetap bisa dibuat dengan font cadangan.
@@ -1008,15 +1623,21 @@ export default function Lanyard() {
       cardTexture.dispose()
       backTexture.dispose()
       strapTexture.dispose()
-      cardMesh.geometry.dispose()
-      cardMesh.material.dispose()
-      backMesh.geometry.dispose()
-      backMesh.material.dispose()
+      paperNormal.dispose()
+      fabricNormal.dispose()
+      environment.dispose()
+      bodyGeometry.dispose()
+      faceGeometry.dispose()
+      backGeometry.dispose()
       clipGeometry.dispose()
-      ringGeometry.dispose()
-      chromeMaterial.dispose()
-      strapGeometry.dispose()
+      linkGeometry.dispose()
+      cardRing.geometry.dispose()
+      bodyMaterial.dispose()
+      faceMaterial.dispose()
+      backMaterial.dispose()
       strapMaterial.dispose()
+      metalMaterial.dispose()
+      strapGeometry.dispose()
       renderer.dispose()
       canvas.remove()
     }
