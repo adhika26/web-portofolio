@@ -5,6 +5,7 @@ import Meteors from './components/Meteors.jsx'
 import Navbar from './components/Navbar.jsx'
 import Hero from './components/Hero.jsx'
 import About from './components/About.jsx'
+import Journey from './components/Journey.jsx'
 import Music from './components/Music.jsx'
 import Portfolio from './components/Portfolio.jsx'
 import Contact from './components/Contact.jsx'
@@ -22,6 +23,7 @@ export default function App() {
       <main id="main" className="relative">
         <Hero />
         <About />
+        <Journey />
         <Music />
         <Portfolio />
         <Contact />
