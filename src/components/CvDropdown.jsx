@@ -33,10 +33,10 @@ export default function CvDropdown({ variant = 'text', align = 'left' }) {
 
   const triggerClass = isIcon
     ? 'grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-slate-200 transition hover:border-sky-400/60 hover:text-white'
-    : 'inline-flex items-center gap-2 rounded-[14px] border border-white/10 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:border-sky-400/60 hover:bg-white/10'
+    : 'hero-btn-secondary'
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative cv-dropdown-root">
       <button
         type="button"
         aria-haspopup="true"
@@ -51,7 +51,7 @@ export default function CvDropdown({ variant = 'text', align = 'left' }) {
         ) : (
           <>
             Unduh CV
-            <ChevronDown className={`h-4 w-4 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+            <ChevronDown className={`h-[15px] w-[15px] transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
           </>
         )}
       </button>
@@ -59,7 +59,7 @@ export default function CvDropdown({ variant = 'text', align = 'left' }) {
       {open && (
         <div
           id={menuId}
-          className={`absolute top-full z-[60] mt-3 w-64 rounded-2xl border border-white/10 bg-[#0b1020]/95 p-2 shadow-2xl backdrop-blur-xl ${align === 'right' ? 'right-0' : 'left-0'}`}
+          className={`absolute top-full z-[60] mt-3 w-64 rounded-2xl border border-white/10 bg-[#0b1020] p-2 shadow-2xl ${align === 'right' ? 'right-0' : 'left-0'}`}
         >
           {items.map((item) => (
             <a

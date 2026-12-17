@@ -29,73 +29,69 @@ export default function Hero() {
   }, [reduceMotion])
 
   return (
-    <section ref={sectionRef} id="beranda" className="relative overflow-hidden md:min-h-screen">
-      <div className="relative z-30 h-[500px] sm:h-[540px] md:absolute md:inset-y-0 md:right-0 md:h-auto md:w-[46%]">
+    <div className="relative overflow-hidden">
+      <div className="relative z-30 mb-3 h-[clamp(480px,78svh,720px)] w-full md:absolute md:top-0 md:right-0 md:mb-0 md:h-[100svh] md:w-[46%]">
         <Suspense fallback={null}>
           <Lanyard />
         </Suspense>
       </div>
 
-      <div className="relative z-10 mx-auto flex w-full max-w-[1100px] px-6 pb-24 pt-4 md:min-h-screen md:items-center md:pb-16 md:pt-32">
-        <div className="mx-auto w-full text-center md:mx-0 md:w-[60%] md:text-left">
-          <h1
-            data-hero-item
-            className="text-[2.5rem] font-extrabold leading-[1.05] tracking-[-0.025em] sm:text-6xl lg:text-[4.8rem]"
-          >
-            <span className="gradient-text block">Selamat Datang</span>
-            <span className="block text-white">Portofolio Saya</span>
-          </h1>
+      <div className="home-ui-scale">
+        <section ref={sectionRef} id="beranda" className="hero-root-section">
+          <div className="hero-container-inner">
+            <div className="hero-text-col">
+              <h1 data-hero-item className="hero-heading-group">
+                <span className="hero-h1-gradient">Selamat Datang</span>
+                <span className="hero-h1-white">Portofolio Saya</span>
+              </h1>
 
-          <p data-hero-item className="mt-4 min-h-[2rem] text-lg font-semibold text-sky-300 sm:text-xl">
-            <span className="typing-caret">{role}</span>
-          </p>
+              <div data-hero-item className="hero-typewriter-row">
+                <span className="hero-typewriter-text">{role}</span>
+                <span className="hero-typewriter-cursor" aria-hidden="true" />
+              </div>
 
-          <p
-            data-hero-item
-            className="mx-auto mt-6 max-w-[504px] text-[1.05rem] font-light leading-[1.7] text-slate-400 md:mx-0"
-          >
-            {profile.intro}
-          </p>
+              <p data-hero-item className="hero-description-copy">
+                {profile.intro}
+              </p>
 
-          <div data-hero-item className="mt-8 flex flex-wrap items-center justify-center gap-3 md:justify-start">
-            <a
-              href="#portofolio"
-              className="inline-flex items-center gap-2 rounded-[14px] bg-blue-700 px-[26px] py-[13px] text-sm font-semibold text-white shadow-[0_0_25px_rgba(29,78,216,0.35)] transition hover:bg-blue-600 hover:shadow-[0_0_32px_rgba(29,78,216,0.55)]"
-            >
-              Lihat Projek
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </a>
-            <a
-              href="#kontak"
-              className="inline-flex items-center gap-2 rounded-[14px] border border-white/10 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:border-sky-400/60 hover:bg-white/10"
-            >
-              Hubungi Saya
-              <Send className="h-4 w-4" aria-hidden="true" />
-            </a>
-            <CvDropdown variant="text" />
-          </div>
-
-          <div data-hero-item className="mt-10 flex items-center justify-center gap-3 md:justify-start">
-            <span className="mr-1 text-xs font-bold tracking-[0.18em] text-blue-400">TEMUKAN SAYA</span>
-            {socials.map(({ id, label, href }) => {
-              const Icon = socialIcons[id]
-              const external = !href.startsWith('mailto:')
-              return (
-                <a
-                  key={id}
-                  href={href}
-                  target={external ? '_blank' : undefined}
-                  rel={external ? 'noopener noreferrer' : undefined}
-                  aria-label={label}
-                  className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/5 text-slate-200 transition hover:border-sky-400/60 hover:text-white"
-                >
-                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+              <div data-hero-item className="hero-action-row">
+                <a href="#portofolio" className="hero-btn-primary">
+                  Lihat Projek
+                  <ArrowRight width={16} height={16} aria-hidden="true" />
                 </a>
-              )
-            })}
+                <a href="#kontak" className="hero-btn-secondary">
+                  Hubungi Saya
+                  <Send width={15} height={15} aria-hidden="true" />
+                </a>
+                <CvDropdown variant="text" />
+              </div>
+
+              <div data-hero-item className="hero-find-me-wrap">
+                <span className="hero-find-me-label">Temukan Saya</span>
+                <div className="hero-social-buttons">
+                  {socials.map(({ id, label, href }) => {
+                    const Icon = socialIcons[id]
+                    const external = !href.startsWith('mailto:')
+                    return (
+                      <a
+                        key={id}
+                        href={href}
+                        target={external ? '_blank' : undefined}
+                        rel={external ? 'noopener noreferrer' : undefined}
+                        aria-label={label}
+                        title={label}
+                        className="hero-social-icon-btn"
+                      >
+                        <Icon width={18} height={18} aria-hidden="true" />
+                      </a>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
       </div>
-    </section>
+    </div>
   )
 }
