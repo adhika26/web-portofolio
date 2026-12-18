@@ -1,14 +1,8 @@
-import { Award, ChartColumn, CodeXml, Cpu, GraduationCap, Layers, PenTool } from 'lucide-react'
+import { ChartColumn, CodeXml, GraduationCap, PenTool } from 'lucide-react'
 import Reveal from './Reveal.jsx'
-import { certificates, education, experience, projects, services, skills } from '../data/profile.js'
+import { education, services } from '../data/profile.js'
 
 const serviceIcons = { code: CodeXml, pen: PenTool, chart: ChartColumn }
-
-const stats = [
-  { value: projects.length, label: 'Proyek', note: 'Karya yang dibuat', icon: CodeXml },
-  { value: certificates.length, label: 'Sertifikat', note: 'Kursus & sertifikasi', icon: Award },
-  { value: skills.length, label: 'Teknologi', note: 'Bahasa & tools yang dikuasai', icon: Cpu },
-]
 
 function TimelineCard({ item, icon: Icon }) {
   return (
@@ -27,40 +21,15 @@ function TimelineCard({ item, icon: Icon }) {
 
 export default function Journey() {
   return (
-    <section className="relative overflow-hidden px-6 py-24 md:py-32" aria-label="Pendidikan, pengalaman, dan layanan">
+    <section className="relative px-6 py-24 md:py-32" aria-label="Pendidikan dan layanan">
       <div className="mx-auto max-w-[1100px]">
-        <div className="grid grid-cols-1 gap-12 md:grid-cols-2 md:gap-10">
-          <Reveal>
-            <h3 className="mb-5 text-2xl font-bold text-white">Pendidikan</h3>
-            <div className="space-y-4">
-              {education.map((item) => (
-                <TimelineCard key={item.title} item={item} icon={GraduationCap} />
-              ))}
-            </div>
-          </Reveal>
-          <Reveal>
-            <h3 className="mb-5 text-2xl font-bold text-white">Pengalaman Proyek</h3>
-            <div className="space-y-4">
-              {experience.map((item) => (
-                <TimelineCard key={item.title} item={item} icon={Layers} />
-              ))}
-            </div>
-          </Reveal>
-        </div>
-
-        <Reveal className="mt-16 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {stats.map(({ value, label, note, icon: Icon }) => (
-            <div key={label} className="rounded-2xl border border-white/10 bg-slate-950/60 p-6">
-              <div className="flex items-start justify-between">
-                <span className="grid h-11 w-11 place-items-center rounded-xl border border-blue-400/20 bg-blue-500/10 text-blue-400">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span className="text-5xl font-extrabold text-white">{value}</span>
-              </div>
-              <p className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-white">{label}</p>
-              <p className="mt-1 text-sm text-slate-400">{note}</p>
-            </div>
-          ))}
+        <Reveal className="mx-auto max-w-3xl">
+          <h3 className="mb-5 text-2xl font-bold text-white">Pendidikan</h3>
+          <div className="space-y-4">
+            {education.map((item) => (
+              <TimelineCard key={item.title} item={item} icon={GraduationCap} />
+            ))}
+          </div>
         </Reveal>
 
         <Reveal className="mt-20">

@@ -151,5 +151,12 @@ export default function RisingParticles() {
     }
   }, [])
 
-  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[1] h-full w-full" />
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 h-full w-full"
+      style={{ zIndex: -2 }}
+    />
+  )
 }
