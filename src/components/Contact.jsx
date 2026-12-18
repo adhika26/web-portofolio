@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { ArrowUpRight, Mail, MapPin, MessageSquare, Send, User } from 'lucide-react'
-import Reveal from './Reveal.jsx'
 import SectionTitle from './SectionTitle.jsx'
 import { LinkedinIcon, GithubIcon } from './icons.jsx'
 import { profile, socials } from '../data/profile.js'
@@ -126,13 +125,11 @@ export default function Contact() {
   }
 
   return (
-    <section id="kontak" className="relative px-6 py-24 md:py-32" aria-labelledby="judul-kontak">
+    <section id="kontak" className="contact-root-section relative px-6 py-24 md:py-32" aria-labelledby="judul-kontak">
       <div className="mx-auto max-w-[1100px]">
-        <Reveal>
-          <SectionTitle id="judul-kontak">Hubungi Saya</SectionTitle>
-        </Reveal>
+        <SectionTitle id="judul-kontak">Hubungi Saya</SectionTitle>
 
-        <Reveal className="mt-16 grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="contact-panel mt-16 grid grid-cols-1 gap-6 md:grid-cols-2">
           <form
             noValidate
             onSubmit={handleSubmit}
@@ -292,7 +289,7 @@ export default function Contact() {
               })}
             </div>
           </div>
-        </Reveal>
+        </div>
       </div>
     </section>
   )

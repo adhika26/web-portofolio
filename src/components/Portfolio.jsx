@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowRight, ArrowUpRight, Award, Check, CodeXml, Cpu, X } from 'lucide-react'
-import Reveal from './Reveal.jsx'
+import { gsap, ScrollTrigger } from '../lib/gsap.js'
+import { useSmoothScroll } from './SmoothScroll.jsx'
 import SectionTitle from './SectionTitle.jsx'
 import { GithubIcon } from './icons.jsx'
 import { certificates, projects, skills } from '../data/profile.js'
@@ -41,7 +42,7 @@ function ProjectImage({ image, alt, className = '' }) {
         height="800"
         loading="lazy"
         decoding="async"
-        className="h-full w-full object-cover object-top"
+        className="portfolio-card-thumbnail-image h-full w-full object-cover object-top"
       />
     </picture>
   )
@@ -49,7 +50,7 @@ function ProjectImage({ image, alt, className = '' }) {
 
 function ProjectCard({ project, onOpen }) {
   return (
-    <article className="group flex flex-col rounded-2xl border border-white/10 bg-slate-950/60 p-4 transition duration-300 hover:-translate-y-1 hover:border-blue-500/40">
+    <article className="portfolio-project-card group flex flex-col rounded-2xl border border-white/10 bg-slate-950/60 p-4 transition duration-300 hover:-translate-y-1 hover:border-blue-500/40">
       <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-[#070b18]">
         <ProjectImage
           image={project.image}
@@ -81,22 +82,26 @@ function ProjectCard({ project, onOpen }) {
 
 function ProjectModal({ project, onClose }) {
   const dialogRef = useRef(null)
+  const lenisRef = useSmoothScroll()
 
   useEffect(() => {
     const onKey = (event) => {
       if (event.key === 'Escape') onClose()
     }
     const previousOverflow = document.body.style.overflow
+    const lenis = lenisRef?.current
 
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
+    lenis?.stop()
     dialogRef.current?.focus()
 
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = previousOverflow
+      lenis?.start()
     }
-  }, [onClose])
+  }, [onClose, lenisRef])
 
   return createPortal(
     <div
@@ -111,6 +116,7 @@ function ProjectModal({ project, onClose }) {
         aria-modal="true"
         aria-labelledby="judul-modal"
         tabIndex={-1}
+        data-lenis-prevent
         className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-white/10 bg-[#0b1020] p-6 shadow-2xl outline-none md:p-8"
       >
         <button
@@ -182,19 +188,81 @@ function ProjectModal({ project, onClose }) {
 }
 
 export default function Portfolio() {
+  const sectionRef = useRef(null)
   const [tab, setTab] = useState('proyek')
   const [filter, setFilter] = useState('all')
   const [selected, setSelected] = useState(null)
+  const previousTabRef = useRef(tab)
   const visibleSkills = skills.filter((skill) => filter === 'all' || skill.category === filter)
 
-  return (
-    <section id="portofolio" className="relative px-6 py-24 md:py-32" aria-labelledby="judul-portofolio">
-      <div className="mx-auto max-w-[1100px]">
-        <Reveal>
-          <SectionTitle id="judul-portofolio">Portofolio</SectionTitle>
-        </Reveal>
+  useEffect(() => {
+    const root = sectionRef.current
+    const previous = previousTabRef.current
+    previousTabRef.current = tab
+    if (!root || previous === tab) return undefined
+    const viewName = tab === 'proyek' ? 'projects' : tab === 'sertifikat' ? 'certificates' : 'skills'
+    const view = root.querySelector(`.portfolio-${viewName}-view`)
+    const cardSelector =
+      tab === 'proyek' ? '.portfolio-project-card' : tab === 'sertifikat' ? '.portfolio-cert-card' : '.portfolio-skill-card'
+    const cards = view?.querySelectorAll(cardSelector)
+    if (!cards?.length) return undefined
+    const isDesktop = !window.matchMedia('(max-width: 767px)').matches
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        cards,
+        { autoAlpha: 0, y: 28, scale: 0.94, ...(isDesktop ? { filter: 'blur(5px)' } : {}) },
+        {
+          autoAlpha: 1,
+          y: 0,
+          scale: 1,
+          ...(isDesktop ? { filter: 'blur(0px)' } : {}),
+          duration: 0.52,
+          stagger: { each: 0.065, from: 'start' },
+          ease: 'power3.out',
+          clearProps: 'transform,opacity,visibility,filter',
+        },
+      )
+      const images = view.querySelectorAll(
+        '.portfolio-card-thumbnail-image, .portfolio-skill-logo, .portfolio-cert-preview-image',
+      )
+      if (images.length) {
+        gsap.fromTo(
+          images,
+          { scale: 0.86, autoAlpha: 0 },
+          {
+            scale: 1,
+            autoAlpha: 1,
+            duration: 0.58,
+            stagger: { each: 0.055, from: 'start' },
+            ease: 'back.out(1.4)',
+            clearProps: 'transform,opacity,visibility',
+          },
+        )
+      }
+      const activeButton = root.querySelector('.portfolio-tab-btn.is-active')
+      if (activeButton) {
+        gsap.fromTo(activeButton, { scale: 0.95 }, { scale: 1, duration: 0.35, ease: 'back.out(2)' })
+      }
+    }, root)
+    return () => ctx.revert()
+  }, [tab])
 
-        <Reveal className="mt-12 flex justify-center">
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => ScrollTrigger.refresh())
+    return () => window.cancelAnimationFrame(frame)
+  }, [tab, filter])
+
+  return (
+    <section
+      ref={sectionRef}
+      id="portofolio"
+      className="portfolio-root-section relative px-6 py-24 md:py-32"
+      aria-labelledby="judul-portofolio"
+    >
+      <div className="mx-auto max-w-[1100px]">
+        <SectionTitle id="judul-portofolio">Portofolio</SectionTitle>
+
+        <div className="portfolio-tab-bar mt-12 flex justify-center">
           <div
             role="tablist"
             aria-label="Kategori portofolio"
@@ -211,7 +279,7 @@ export default function Portfolio() {
                   aria-selected={active}
                   aria-controls={`panel-${id}`}
                   onClick={() => setTab(id)}
-                  className={`inline-flex items-center gap-2 rounded-[10px] px-4 py-3 text-sm font-semibold transition sm:px-6 sm:text-[15px] ${
+                  className={`portfolio-tab-btn ${active ? 'is-active ' : ''}inline-flex items-center gap-2 rounded-[10px] px-4 py-3 text-sm font-semibold transition sm:px-6 sm:text-[15px] ${
                     active
                       ? 'bg-[#2c67ed] text-white shadow-[0_0_20px_rgba(44,103,237,0.45)]'
                       : 'text-slate-400 hover:text-white'
@@ -223,11 +291,11 @@ export default function Portfolio() {
               )
             })}
           </div>
-        </Reveal>
+        </div>
 
         <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="mt-14">
           {tab === 'proyek' && (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <div className="portfolio-projects-view grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {projects.map((project) => (
                 <ProjectCard key={project.title} project={project} onOpen={setSelected} />
               ))}
@@ -235,14 +303,14 @@ export default function Portfolio() {
           )}
 
           {tab === 'sertifikat' && (
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div className="portfolio-certificates-view grid grid-cols-1 gap-5 md:grid-cols-2">
               {certificates.map((cert) => (
                 <a
                   key={cert.file}
                   href={`/certificates/${cert.file}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex flex-col rounded-2xl border border-white/10 bg-slate-950/60 p-6 transition hover:-translate-y-1 hover:border-blue-500/40"
+                  className="portfolio-cert-card group flex flex-col rounded-2xl border border-white/10 bg-slate-950/60 p-6 transition hover:-translate-y-1 hover:border-blue-500/40"
                 >
                   <div className="flex items-start justify-between">
                     <span className="grid h-11 w-11 place-items-center rounded-xl border border-blue-400/20 bg-blue-500/10 text-blue-400">
@@ -265,7 +333,7 @@ export default function Portfolio() {
           )}
 
           {tab === 'tech' && (
-            <div>
+            <div className="portfolio-skills-view">
               <div role="group" aria-label="Filter teknologi" className="flex flex-wrap justify-center gap-2">
                 {filters.map((item) => {
                   const active = filter === item.id
@@ -290,7 +358,7 @@ export default function Portfolio() {
                 {visibleSkills.map((skill) => (
                   <div
                     key={skill.name}
-                    className="flex items-center gap-4 rounded-2xl border border-white/10 bg-slate-950/60 p-4 transition hover:border-white/20"
+                    className="portfolio-skill-card flex items-center gap-4 rounded-2xl border border-white/10 bg-slate-950/60 p-4 transition hover:border-white/20"
                   >
                     <span
                       className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-sm font-bold ${skill.tone}`}

@@ -1,5 +1,4 @@
 import { ArrowUpRight } from 'lucide-react'
-import Reveal from './Reveal.jsx'
 import { profile } from '../data/profile.js'
 
 export default function Music() {
@@ -7,9 +6,9 @@ export default function Music() {
   if (!spotify.playlistId) return null
 
   return (
-    <section id="musik" className="relative px-6 py-24" aria-labelledby="judul-musik">
-      <Reveal className="mx-auto grid max-w-[1100px] grid-cols-1 items-center gap-10 rounded-[2rem] border border-blue-500/20 bg-gradient-to-br from-blue-950/50 to-slate-950/70 p-6 md:grid-cols-2 md:p-12">
-        <div>
+    <section id="musik" className="spotify-section relative px-6 py-24" aria-labelledby="judul-musik">
+      <div className="mx-auto grid max-w-[1100px] grid-cols-1 items-center gap-10 rounded-[2rem] border border-blue-500/20 bg-gradient-to-br from-blue-950/50 to-slate-950/70 p-6 md:grid-cols-2 md:p-12">
+        <div className="spotify-copy">
           <h2 id="judul-musik" className="text-4xl font-extrabold leading-tight text-white md:text-5xl">
             Sedikit musik.
             <span className="block text-sky-400">Banyak ide.</span>
@@ -35,9 +34,9 @@ export default function Music() {
           height="352"
           loading="lazy"
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-          className="rounded-2xl border-0"
+          className="spotify-card rounded-2xl border-0"
         />
-      </Reveal>
+      </div>
     </section>
   )
 }

@@ -44,6 +44,7 @@ export default function Preloader() {
     let lastDisplay = -1
 
     document.documentElement.style.overflow = 'hidden'
+    window.scrollTo(0, 0)
 
     const steps = [
       [

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Menu, Volume2, VolumeX, X } from 'lucide-react'
 import CvDropdown from './CvDropdown.jsx'
+import { useSmoothScroll } from './SmoothScroll.jsx'
 import { profile } from '../data/profile.js'
 
 const links = [
@@ -17,6 +18,22 @@ export default function Navbar() {
   const [active, setActive] = useState('beranda')
   const [playing, setPlaying] = useState(false)
   const hasAudio = Boolean(profile.ambientAudio)
+  const lenisRef = useSmoothScroll()
+
+  function scrollToSection(event, id) {
+    const target = document.getElementById(id)
+    if (!target) return
+    event.preventDefault()
+    setOpen(false)
+    const lenis = lenisRef?.current
+    if (lenis) {
+      lenis.scrollTo(target)
+      return
+    }
+    target.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    })
+  }
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -81,7 +98,11 @@ export default function Navbar() {
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          <a href="#beranda" className="px-3 text-base font-extrabold tracking-tight text-white lg:hidden">
+          <a
+            href="#beranda"
+            onClick={(event) => scrollToSection(event, 'beranda')}
+            className="px-3 text-base font-extrabold tracking-tight text-white lg:hidden"
+          >
             {profile.brand}
             <span className="text-blue-500">.</span>
           </a>
@@ -89,7 +110,12 @@ export default function Navbar() {
           <ul className="hidden items-center gap-1 lg:flex">
             {links.map(({ id, label }) => (
               <li key={id}>
-                <a href={`#${id}`} aria-current={active === id ? 'true' : undefined} className={linkClass(id)}>
+                <a
+                  href={`#${id}`}
+                  onClick={(event) => scrollToSection(event, id)}
+                  aria-current={active === id ? 'true' : undefined}
+                  className={linkClass(id)}
+                >
                   {label}
                 </a>
               </li>
@@ -139,7 +165,7 @@ export default function Navbar() {
               <li key={id}>
                 <a
                   href={`#${id}`}
-                  onClick={() => setOpen(false)}
+                  onClick={(event) => scrollToSection(event, id)}
                   className="block rounded-xl px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/5 hover:text-sky-300"
                 >
                   {label}
