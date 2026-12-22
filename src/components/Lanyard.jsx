@@ -1013,6 +1013,7 @@ function paintStrap(canvas) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.02)'
     ctx.fillRect(0, y, W, 1)
   }
+  ctx.textBaseline = 'middle'
   ctx.strokeStyle = '#f4f4f2'
   ctx.lineWidth = 14
   ctx.beginPath()
@@ -1020,17 +1021,28 @@ function paintStrap(canvas) {
   ctx.stroke()
   ctx.fillStyle = '#f4f4f2'
   ctx.save()
-  ctx.translate(W / 2, 184)
+  ctx.translate(W / 2, 182)
   ctx.transform(1, 0, -0.14, 1, 0, 0)
   setFont(ctx, 88, BODY, 900)
   ctx.textAlign = 'center'
   ctx.fillText('A', 0, 0)
   ctx.restore()
+
+  const name = profile.name
+  const top = 268
+  const bottom = 908
+  const maxLength = bottom - top
+  const fontSize = 98
   ctx.save()
-  ctx.translate(W / 2, 612)
+  ctx.translate(W / 2, (top + bottom) / 2)
   ctx.rotate(Math.PI / 2)
   ctx.fillStyle = '#f4f4f2'
-  fitText(ctx, profile.brand, 0, 0, 690, 150, BODY, { align: 'center', weight: 800 })
+  setFont(ctx, fontSize, DISPLAY, 400)
+  const naturalWidth = ctx.measureText(name).width
+  const scaleAlong = Math.min(1, maxLength / naturalWidth)
+  ctx.scale(scaleAlong, 1)
+  ctx.textAlign = 'center'
+  ctx.fillText(name, 0, 0)
   ctx.restore()
 }
 
