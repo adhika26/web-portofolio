@@ -664,13 +664,7 @@ function paintCard(canvas, photo) {
   ctx.lineTo(256, 94)
   ctx.stroke()
 
-  drawSeal(ctx, 462, 60, 29)
-  ctx.fillStyle = NAVY
-  setFont(ctx, 15, BODY, 800)
-  ctx.textAlign = 'left'
-  ctx.fillText('UNIVERSITAS', 504, 42)
-  ctx.fillText('AMIKOM', 504, 62)
-  ctx.fillText('YOGYAKARTA', 504, 82)
+  drawSeal(ctx, 604, 60, 29)
 
   cornerFrame(ctx, 22, 94, 616, 150)
   ctx.fillStyle = NAVY
