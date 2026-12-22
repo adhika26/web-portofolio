@@ -596,48 +596,6 @@ function drawContain(ctx, image, x, y, w, h) {
   ctx.drawImage(image, x + (w - dw) / 2, y + h - dh, dw, dh)
 }
 
-function paintChrome(ctx, width, pathFn, gradient) {
-  ctx.save()
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  ctx.beginPath(); pathFn(ctx)
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
-  ctx.shadowBlur = 10
-  ctx.shadowOffsetY = 5
-  ctx.strokeStyle = '#161d2b'
-  ctx.lineWidth = width + 5
-  ctx.stroke()
-  ctx.shadowColor = 'transparent'
-  ctx.shadowBlur = 0
-  ctx.shadowOffsetY = 0
-  const fill = ctx.createLinearGradient(gradient[0], gradient[1], gradient[2], gradient[3])
-  fill.addColorStop(0, '#f8fafc')
-  fill.addColorStop(0.2, '#cdd6e2')
-  fill.addColorStop(0.42, '#7c8798')
-  fill.addColorStop(0.58, '#f1f5f9')
-  fill.addColorStop(0.78, '#8e99aa')
-  fill.addColorStop(1, '#2c3648')
-  ctx.beginPath(); pathFn(ctx)
-  ctx.strokeStyle = fill
-  ctx.lineWidth = width
-  ctx.stroke()
-  ctx.save()
-  ctx.translate(-width * 0.16, -width * 0.2)
-  ctx.beginPath(); pathFn(ctx)
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)'
-  ctx.lineWidth = Math.max(2, width * 0.2)
-  ctx.stroke()
-  ctx.restore()
-  ctx.save()
-  ctx.translate(width * 0.2, width * 0.24)
-  ctx.beginPath(); pathFn(ctx)
-  ctx.strokeStyle = 'rgba(12, 18, 30, 0.35)'
-  ctx.lineWidth = Math.max(2, width * 0.16)
-  ctx.stroke()
-  ctx.restore()
-  ctx.restore()
-}
-
 function paintCard(canvas, photo) {
   const ctx = canvas.getContext('2d')
   ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -663,8 +621,6 @@ function paintCard(canvas, photo) {
   ctx.lineTo(256, 59)
   ctx.lineTo(256, 94)
   ctx.stroke()
-
-  drawSeal(ctx, 604, 60, 29)
 
   cornerFrame(ctx, 22, 94, 616, 150)
   ctx.fillStyle = NAVY
@@ -743,24 +699,11 @@ function paintCard(canvas, photo) {
   ctx.fillStyle = PAPER_LIGHT
   fitText(ctx, 'PORTFOLIO', 34, 928, 268, 84, DISPLAY, { fill: true })
 
-  ctx.strokeStyle = 'rgba(240, 235, 220, 0.85)'
-  ctx.lineWidth = 1.5
-  for (let i = 0; i < 5; i++) {
-    ctx.beginPath()
-    ctx.arc(346 + i * 12, 928, 16, 0, Math.PI * 2)
-    ctx.stroke()
-  }
-
   ctx.fillStyle = PAPER_LIGHT
   ctx.textAlign = 'left'
   setFont(ctx, 17, BODY, 500)
   ctx.fillText('Klaten,', 432, 918)
   ctx.fillText('Indonesia', 432, 944)
-
-  paintChrome(ctx, 24, (c) => c.ellipse(-25, 868, 115, 118, 0, -1.32, 1.32), [0, 745, 95, 990])
-  paintChrome(ctx, 20, (c) => c.ellipse(120, 1035, 95, 62, 0, -2.7, -0.45), [30, 970, 220, 1000])
-  paintChrome(ctx, 24, (c) => c.ellipse(650, 879, 118, 110, 0, 2.0, 4.28), [535, 775, 655, 985])
-  paintChrome(ctx, 20, (c) => c.ellipse(640, 1040, 78, 58, 0, -2.6, -0.55), [560, 975, 660, 1000])
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
 }
