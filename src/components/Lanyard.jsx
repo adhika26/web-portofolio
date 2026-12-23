@@ -476,22 +476,6 @@ function distressRegion(ctx, rng, x, y, w, h, amount, rgb = '236,230,212') {
   ctx.restore()
 }
 
-function drawSeal(ctx, cx, cy, radius) {
-  ctx.save()
-  ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-  ctx.fillStyle = NAVY
-  ctx.fill()
-  ctx.beginPath(); ctx.arc(cx, cy, radius - 4.5, 0, Math.PI * 2)
-  ctx.strokeStyle = PAPER_LIGHT
-  ctx.lineWidth = 1.6
-  ctx.stroke()
-  ctx.fillStyle = PAPER_LIGHT
-  setFont(ctx, radius * 0.8, DISPLAY)
-  ctx.textAlign = 'center'
-  ctx.fillText('AD', cx, cy + 1)
-  ctx.restore()
-}
-
 function cornerFrame(ctx, x, y, w, h, dot = 5) {
   ctx.strokeStyle = NAVY
   ctx.lineWidth = 1.5
@@ -830,14 +814,6 @@ function paintCardBack(canvas) {
   ctx.fillStyle = PAPER
   fitText(ctx, 'SISTEM INFORMASI', 0, 0, 600, 80, DISPLAY, { align: 'center', fill: true })
   ctx.restore()
-
-  drawSeal(ctx, 348, 86, 35)
-  ctx.fillStyle = NAVY
-  setFont(ctx, 20, BODY, 800)
-  ctx.textAlign = 'left'
-  ctx.fillText('UNIVERSITAS', 396, 64)
-  ctx.fillText('AMIKOM', 396, 88)
-  ctx.fillText('YOGYAKARTA', 396, 112)
 
   ctx.save()
   ctx.translate(150, 100)
