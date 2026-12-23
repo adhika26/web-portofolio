@@ -809,10 +809,10 @@ function paintCardBack(canvas) {
   }
 
   ctx.save()
-  ctx.translate(602, 520)
+  ctx.translate(602, 466)
   ctx.rotate(Math.PI / 2)
   ctx.fillStyle = PAPER
-  fitText(ctx, 'SISTEM INFORMASI', 0, 0, 600, 80, DISPLAY, { align: 'center', fill: true })
+  fitText(ctx, 'SISTEM INFORMASI', 0, 0, 560, 80, DISPLAY, { align: 'center', fill: true })
   ctx.restore()
 
   ctx.save()
@@ -896,20 +896,20 @@ function paintCardBack(canvas) {
   paintFlourish(ctx)
 
   ctx.fillStyle = NAVY_DEEP
-  roughRectPath(ctx, 58, 840, 492, 118, 4, rng)
+  roughRectPath(ctx, 58, 838, 492, 124, 4, rng)
   ctx.fill()
   ctx.save()
   ctx.beginPath()
-  ctx.rect(58, 840, 492, 118)
+  ctx.rect(58, 838, 492, 124)
   ctx.clip()
-  distressRegion(ctx, rng, 58, 840, 492, 118, 320)
+  distressRegion(ctx, rng, 58, 838, 492, 124, 320)
   ctx.fillStyle = PAPER_LIGHT
-  fitText(ctx, profile.name.toUpperCase(), 304, 878, 430, 44, DISPLAY, { align: 'center', fill: true })
+  fitText(ctx, profile.name.toUpperCase(), 304, 883, 430, 44, DISPLAY, { align: 'center', fill: true })
   setFont(ctx, 24, BODY, 600)
   ctx.textAlign = 'center'
-  ctx.fillText(profile.roles[1], 304, 920)
-  ctx.fillRect(120, 920, 46, 1.8)
-  ctx.fillRect(442, 920, 46, 1.8)
+  ctx.fillText(profile.roles[1], 304, 928)
+  ctx.fillRect(120, 928, 46, 1.8)
+  ctx.fillRect(442, 928, 46, 1.8)
   ctx.restore()
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
