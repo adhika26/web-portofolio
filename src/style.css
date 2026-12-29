@@ -442,11 +442,12 @@ html.lenis body {
 }
 
 .about-title > span:last-child {
-  background: linear-gradient(105deg, #fff 8%, #8e98a8 58%, #464c57 100%);
+  background: linear-gradient(105deg, #fff 8%, #a9b3c2 55%, #8792a3 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  letter-spacing: -0.07em;
+  letter-spacing: -0.074em;
+  word-spacing: 0.05em;
   white-space: nowrap;
 }
 
