@@ -1,4 +1,4 @@
-import { ChartColumn, CodeXml, GraduationCap, PenTool } from 'lucide-react'
+import { ChartColumn, CodeXml, PenTool } from 'lucide-react'
 import { education, services } from '../data/profile.js'
 
 const serviceIcons = { code: CodeXml, pen: PenTool, chart: ChartColumn }
@@ -6,9 +6,15 @@ const serviceIcons = { code: CodeXml, pen: PenTool, chart: ChartColumn }
 function EducationCard({ item }) {
   return (
     <article className="journey-card flex items-center gap-4 rounded-2xl border border-white/10 bg-gradient-to-br from-[#121b2c]/90 to-[#0c1320]/88 px-4 py-4 shadow-[inset_0_1px_rgba(255,255,255,0.024)] sm:gap-5 sm:px-5 md:min-h-[108px] md:px-6">
-      <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[14px] border border-blue-400/20 bg-[#25457b]/30 text-[#9ec5ff] sm:h-16 sm:w-16">
-        <GraduationCap className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />
-      </span>
+      <img
+        src="/logo-amikom.png"
+        alt={`Logo ${item.title}`}
+        width={64}
+        height={64}
+        loading="lazy"
+        decoding="async"
+        className="h-14 w-14 shrink-0 object-contain sm:h-16 sm:w-16"
+      />
       <div className="min-w-0">
         <h4 className="text-[clamp(1rem,1.8vw,1.18rem)] font-bold leading-[1.35] text-[#f5f7ff]">{item.title}</h4>
         <p className="mt-[5px] text-[0.96rem] leading-[1.45] text-[#aeb8cc]">{item.subtitle}</p>
